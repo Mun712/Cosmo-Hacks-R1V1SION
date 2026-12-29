@@ -45,6 +45,25 @@ function choice(r, right, wrong) {
 // is fine without any of this.
 const BANK = 1;
 
+// ---- Topic groups ----
+//
+// Broad areas for the weak topics page. Single topics come up too rarely to
+// show a pattern. Changing a group does not change any paper.
+const TOPIC_GROUPS = {
+  Algebra: ['indices', 'surds', 'equal-roots', 'factor-theorem', 'integer-inequality', 'translation', 'binomial-coefficient', 'binomial-unknown'],
+  'Graphs, circles and vectors': ['perpendicular', 'triangle-area', 'circle-radius', 'chord', 'perpendicular-bisector', 'circle-diameter', 'magnitude'],
+  Trigonometry: ['trig-exact', 'trig-maximum', 'count-roots', 'cosine-rule', 'triangle-angle', 'trig-multiple', 'trig-quadratic'],
+  'Exponentials and logs': ['log-value', 'log-law', 'depreciation', 'exponential-equation', 'log-equation', 'cooling', 'growth'],
+  Differentiation: ['derivative', 'gradient', 'tangent', 'stationary-reciprocal', 'cubic', 'ball'],
+  Integration: ['definite-integral', 'curve-from-gradient', 'area-between'],
+};
+
+// A new version of a question, such as 'chord-2', stays in the same group.
+function groupOf(templateId) {
+  const id = templateId.replace(/-\d+$/, '');
+  return Object.keys(TOPIC_GROUPS).find((group) => TOPIC_GROUPS[group].includes(id)) || 'Other';
+}
+
 const pounds = (n) => `£${n.toLocaleString('en-GB')}`;
 const dydx = frac('dy', 'dx');
 

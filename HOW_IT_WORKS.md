@@ -29,6 +29,8 @@ The score, the replay, ghosts, live rooms and Study mode are all worked out from
 | `js/live.js` | Connects two browsers through Supabase |
 | `js/replay.js` | Draws the timelines and plays them back |
 | `js/study.js` | Compares choice gaps across matches and makes the CSV |
+| `js/progress.js` | Saves finished matches online (from the friend who built the database) |
+| `js/topics.js` | Shows which topics to revise next |
 | `js/app.js` | Runs the screens and buttons |
 
 ## The best route
@@ -68,7 +70,12 @@ comes back. The clock keeps running, as it would in an exam.
 with every match. Old matches keep using the old questions, and a test fails if one is changed.
 
 **How do live rooms work?** Each browser sends its whole recording to the other whenever something
-changes. The friend is just a ghost that keeps updating. Nothing is stored on a server.
+changes. The friend is just a ghost that keeps updating. The room itself is never stored.
+
+**What is saved online?** After each match, the score, the result of each question and the time it
+took. There is no name, email or sign-up. The first save makes an anonymous account, and its key stays
+in that browser. The database only lets each player see their own matches. If saving fails, the match
+waits in the browser and is sent next time.
 
 **What are the limits?** Only final answers are marked, so there are no method marks. Which questions
 count as quick or slow is an estimate. A smaller choice gap could come from better choices or from

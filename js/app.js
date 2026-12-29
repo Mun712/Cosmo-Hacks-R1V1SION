@@ -1,5 +1,6 @@
 // app.js
-// Runs the five screens: home, live room, match, result and study mode.
+// Runs the five screens: home, live room, match, result, study mode and
+// weak topics.
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'skip-or-stick-matches';
@@ -18,7 +19,7 @@ const marksText = (n) => `${n} mark${n === 1 ? '' : 's'}`;
 
 // Show one screen, hide the others and start at the top.
 function showScreen(name) {
-  for (const id of ['home', 'lobby', 'match', 'result', 'study']) $(id).hidden = id !== name;
+  for (const id of ['home', 'lobby', 'match', 'result', 'study', 'topics']) $(id).hidden = id !== name;
   window.scrollTo(0, 0);
 }
 
@@ -267,7 +268,7 @@ function startMatch(saved = null) {
   if (saved) return carryOn(saved);
   if (mode === 'race') openPart('1');
   else drawPage();
-  saveProgress();
+  keepForRefresh();
   tick();
 }
 
@@ -275,7 +276,7 @@ function startMatch(saved = null) {
 
 // Save the match in progress. sessionStorage belongs to one tab, so it survives
 // a refresh but does not start the same match in a second tab.
-function saveProgress() {
+function keepForRefresh() {
   if (!match) return;
   const { recording, startedAt, openId, overtime, ghost } = match;
   const friend = ghost && ghost.friend;
@@ -296,7 +297,7 @@ function saveProgress() {
   }
 }
 
-function clearProgress() {
+function forgetMatch() {
   try {
     sessionStorage.removeItem(NOW);
   } catch { /* nothing was saved */ }
@@ -315,7 +316,7 @@ function resumeMatch() {
     console.warn('The match could not be brought back.', error);
     if (match) clearInterval(match.ticker);
     match = null;
-    clearProgress();
+    forgetMatch();
     return false;
   }
 }
@@ -333,7 +334,7 @@ function carryOn(saved) {
   const option = document.querySelector(`#answer input[value="${saved.draft}"]`);
   if (option) option.checked = true;
   if ($('stick')) $('stick').disabled = typedAnswer() === '';
-  saveProgress();
+  keepForRefresh();
   tick(); // hands in straight away if the time has run out
 }
 
@@ -361,7 +362,7 @@ function now() {
 function tick() {
   if (match.overtime) {
     $('clock').textContent = clockText(match.overtime.before + match.overtime.earlier + overtimeSeconds());
-    saveProgress(); // so a refresh keeps the stopwatch's time
+    keepForRefresh(); // so a refresh keeps the stopwatch's time
     return;
   }
   const left = MATCH_SECONDS - now();
@@ -415,7 +416,7 @@ function openPart(id) {
   tellFriend();
   resetFinish();
   drawPage();
-  saveProgress();
+  keepForRefresh();
 }
 
 // "Stick": save, then go to the next empty part of this question, or back to
@@ -631,7 +632,7 @@ function finishMatch(keepTyped = true) {
 // Overtime comes next if there is anything left to finish.
 function afterMatch() {
   match.openId = null;
-  saveProgress();
+  keepForRefresh();
   if (!isRace() && unfinishedParts(match.paper, match.recording).length > 0) offerOvertime();
   else showResult();
 }
@@ -658,7 +659,7 @@ function showResult(wait = true) {
   if (paper.mode === 'technique') recording.summary = summarise(paper, recording); // for study mode
   saveMatch(recording); // again, now that it includes overtime
   match = null;
-  clearProgress();
+  forgetMatch();
   shared = recording;
 
   const players = [{ name: 'You', paper, recording }];
@@ -668,10 +669,26 @@ function showResult(wait = true) {
     player.choices = paper.mode === 'race' ? null : judgeChoices(player.paper, player.recording);
   }
 
+  saveOnline(players, friend);
   $('result').innerHTML = resultHtml(players);
   showScreen('result');
   $('result').querySelector('h1').focus();
   startReplay($('result'), players);
+}
+
+// Save the match online with progress.js, to build up the weak topics page. It
+// never waits, and a failure must not stop the result from showing.
+function saveOnline([you, rival], friend) {
+  try {
+    const { paper, recording } = you;
+    const against = friend ? 'live' : rival ? 'ghost' : 'solo';
+    const won = rival && winner(you.result, rival.result, paper.mode);
+    let outcome = rival ? { first: 'win', second: 'loss', draw: 'draw' }[won] : 'solo';
+    if (friend && !friend.finished) outcome = 'unfinished';
+    saveProgress(matchToSave(paper, recording, against, rival ? rival.result : null, outcome));
+  } catch (error) {
+    console.warn('This match could not be saved online.', error);
+  }
 }
 
 // ==================== The result ====================
@@ -831,18 +848,47 @@ function deleteMatches() {
   if (!button.classList.contains('sure')) {
     button.classList.add('sure');
     button.textContent = 'Delete them all?';
-    $('export-help').textContent = 'This can’t be undone. Export first if you need the data.';
+    $('export-help').textContent = 'This can’t be undone, so export first if you need the data. Results already saved online stay there, without your name.';
     return;
   }
   try {
     localStorage.removeItem(STORE);
     localStorage.removeItem(PLAYER);
+    localStorage.removeItem(SESSION); // the next player starts a new anonymous account
+    localStorage.removeItem(UNSENT);
   } catch { /* nothing was saved */ }
   openStudy();
 }
 
+// ==================== Weak topics ====================
+
+async function openTopics() {
+  const page = (html) => { $('topics').innerHTML = html; };
+  const message = (title, text) => page(`<button type="button" id="leave-topics" class="link">‹ Home</button>
+    <header class="result-head"><h1 tabindex="-1">${title}</h1><p class="intro">${text}</p></header>`);
+
+  showScreen('topics');
+  // Without a saved match there is nothing to fetch, so don't make an account.
+  if (!kept(SESSION)) {
+    page(topicsHtml([]));
+  } else {
+    message('Loading', 'Fetching your topics.');
+    try {
+      page(topicsHtml(await weakTopics()));
+    } catch (error) {
+      console.warn('The topics could not be loaded.', error);
+      message('Can’t load your topics', 'Check your internet connection and try again. You can still play.');
+    }
+  }
+  if (!$('topics').hidden) $('topics').querySelector('h1').focus();
+}
+
 // ==================== Buttons ====================
 
+$('open-topics').addEventListener('click', openTopics);
+$('topics').addEventListener('click', (event) => {
+  if (event.target.closest('#leave-topics')) goHome();
+});
 $('open-study').addEventListener('click', openStudy);
 $('study').addEventListener('click', (event) => {
   const button = event.target.closest('button');
@@ -895,7 +941,7 @@ $('match').addEventListener('click', (event) => {
     box.setRangeText(button.dataset.key, box.selectionStart, box.selectionEnd, 'end');
     box.focus();
     $('stick').disabled = false;
-    saveProgress();
+    keepForRefresh();
   }
   if (button.dataset.part) {
     saveAnswer();
@@ -907,7 +953,7 @@ $('match').addEventListener('click', (event) => {
 // Stick only works once there is something to save.
 $('match').addEventListener('input', () => {
   $('stick').disabled = typedAnswer() === '';
-  saveProgress();
+  keepForRefresh();
 });
 $('match').addEventListener('submit', (event) => {
   event.preventDefault();
@@ -985,4 +1031,5 @@ $('code').value = newCode();
 $('my-name').value = loadName();
 updateSetup();
 if (!resumeMatch()) openLink();
+sendUnsent(); // matches that could not be saved online last time
 window.addEventListener('hashchange', openLink);

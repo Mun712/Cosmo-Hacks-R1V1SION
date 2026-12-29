@@ -1,7 +1,7 @@
 // live.js
 // Live rooms for two players, using Supabase Realtime. Supabase only passes
-// messages between the two browsers. Nothing is stored and there is no database
-// table. Your friend is treated as a ghost that keeps updating.
+// messages between the two browsers, and the room itself is never stored. Your
+// friend is treated as a ghost that keeps updating.
 
 const CONNECT_SECONDS = 8;
 const LOST_SECONDS = 15;

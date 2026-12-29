@@ -119,3 +119,24 @@ AI tool: Claude, used through Claude Code.
 - Wrote `HOW_IT_WORKS.md`, a plain-English guide to the code for the team.
 - Wrote 15 more tests (100 in total), and tested refreshing in a scripted browser during a match,
   after time ran out, in overtime and in a live match.
+
+## Online saving and weak topics (29 December 2026)
+
+### Me
+- Passed on my friend's notes and code, and asked for them to be built in.
+- Agreed to save results online without names. This replaced my first rule that results stay in the
+  browser only.
+- Wrote the commit message (picked from the AI's suggestion).
+
+### AI
+- Added the Supabase details, and connected `js/progress.js` to the end of each match.
+- Changed one line of that file, so that it saves broad topic groups instead of single topics.
+- Wrote the weak topics page in `js/topics.js`, and sorted the 38 questions into six groups.
+- Renamed one of its own functions that clashed with one in `js/progress.js`, and added a test that
+  catches clashes like that.
+- Wrote 5 more tests (105 in total). Played one live match between two scripted browsers on the real
+  Supabase project, which left two test players in the database.
+
+### Other people's work
+- A friend set up the Supabase project and database, wrote `js/progress.js`, tested the site and
+  reported the five bugs fixed in Stage 6. TO DO: ask whether AI was used for that work.

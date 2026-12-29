@@ -19,6 +19,7 @@ function buildQuestion(template, number, random) {
     number,
     templateId: template.id,
     topic: template.topic,
+    group: groupOf(template.id),
     marks: template.marks,
     given: made.given,
     stem: made.stem || '',

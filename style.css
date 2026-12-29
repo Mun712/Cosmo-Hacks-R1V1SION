@@ -217,7 +217,16 @@ dd { font-size: 2.125rem; font-weight: 700; letter-spacing: -0.02em; font-varian
 .working li { display: grid; grid-template-columns: 2.4em 1fr; }
 .working li span { overflow-x: auto; }
 
-/* ---------- Study mode ---------- */
+/* ---------- Study mode and weak topics ---------- */
+.links { display: flex; justify-content: center; gap: 20px; }
+.topics { list-style: none; }
+.topics li { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; align-items: center; padding: 14px 18px; }
+.topics li + li { border-top: 1px solid var(--line); }
+.topics em { display: block; }
+.meter { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--fill); overflow: hidden; }
+.meter i { display: block; height: 100%; border-radius: 3px; background: var(--ink); }
+.few .meter i { background: var(--edge); }
+.topics + .note { margin-top: 14px; text-align: center; }
 .columns { display: flex; align-items: flex-end; gap: clamp(3px, 1vw, 10px); height: 260px; }
 .column { display: flex; flex: 1; flex-direction: column; justify-content: flex-end; align-items: center; max-width: 56px; height: 100%; font-variant-numeric: tabular-nums; }
 .column b { font-size: 0.9375rem; font-weight: 700; }

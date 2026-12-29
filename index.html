@@ -48,7 +48,11 @@
         <p id="code-help" class="note">The same code always gives the same questions.</p>
       </details>
     </form>
-    <button type="button" id="open-study" class="link">Study mode</button>
+    <nav class="links" aria-label="Your progress">
+      <button type="button" id="open-study" class="link">Study mode</button>
+      <button type="button" id="open-topics" class="link">Weak topics</button>
+    </nav>
+    <p class="note">Your results are saved online, without your name.</p>
   </main>
 
   <!-- LIVE ROOM: waiting for a friend -->
@@ -79,6 +83,9 @@
   <!-- STUDY MODE: choice gap across matches -->
   <main id="study" class="wide done" hidden></main>
 
+  <!-- MY WEAK TOPICS -->
+  <main id="topics" class="wide" aria-live="polite" hidden></main>
+
   <script src="js/random.js"></script>
   <script src="js/maths.js"></script>
   <script src="js/questions.js"></script>
@@ -91,6 +98,8 @@
   <script src="js/live.js"></script>
   <script src="js/replay.js"></script>
   <script src="js/study.js"></script>
+  <script src="js/progress.js"></script>
+  <script src="js/topics.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
