@@ -102,3 +102,20 @@ AI tool: Claude, used through Claude Code.
 - Added keyboard shortcuts, a warning before a refresh loses a match, scrolling that keeps the
   buttons above a phone's keyboard, a short explanation of Stick and Skip, and a tab icon.
 - Tested in a scripted browser only, not on a real phone or with a real screen reader.
+
+## Stage 6: Study mode, and bug fixes (29 December 2026)
+
+### Me
+- The idea of Study mode: the choice gap across matches, with an anonymous CSV export.
+- Reported five bugs: mixed numbers misread, refreshing lost the match, changing questions broke old
+  matches, both players could be told they won, and no warning about rounding exact answers.
+- Pointed out that there was no README and that the team must be able to explain the code.
+- Wrote the commit message (picked from the AI's suggestion).
+
+### AI
+- Wrote Study mode in `js/study.js`, including which matches count: only those that used the full
+  time and finished overtime.
+- Fixed all five bugs, writing a failing test for each problem first where a unit test could show it.
+- Wrote `HOW_IT_WORKS.md`, a plain-English guide to the code for the team.
+- Wrote 15 more tests (100 in total), and tested refreshing in a scripted browser during a match,
+  after time ran out, in overtime and in a live match.

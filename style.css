@@ -135,7 +135,7 @@ summary::-webkit-details-marker { display: none; }
 .options :focus-visible + span { outline: 3px solid var(--accent); outline-offset: 4px; }
 
 /* ---------- Result ---------- */
-#result { max-width: 900px; margin: auto; padding: 12px 20px 72px; }
+.wide { max-width: 900px; margin: auto; padding: 12px 20px 72px; }
 .reveal { transition: opacity 0.5s; }
 #result:not(.done) .reveal { visibility: hidden; opacity: 0; }
 #result:not(.done) h1 .reveal, #result:not(.done) .replay .reveal, .done .until-done { display: none; }
@@ -198,12 +198,12 @@ dt { color: var(--quiet); font-size: 0.9375rem; }
 dd { font-size: 2.125rem; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 #result .reveal > .note { margin-bottom: 20px; text-align: center; }
 #result dl + .note { margin-top: -4px; }
-#result .pair { max-width: 460px; margin: auto; }
+.wide .pair { max-width: 460px; margin: auto; }
 #share { display: grid; grid-template-columns: 1fr auto; gap: 12px; max-width: 460px; margin: 14px auto 0; }
 #share .note { grid-column: 1 / -1; text-align: center; }
 
 /* ---------- The marked paper ---------- */
-#result h2 { margin: 48px 4px 12px; }
+.wide h2 { margin: 48px 4px 12px; }
 .marked summary { display: grid; grid-template-columns: 1.4em 1fr auto 2.4em; gap: 12px; align-items: center; min-height: 54px; padding: 8px 18px; }
 .marked summary:active { background: var(--fill); }
 .marked summary:focus-visible { outline-offset: -4px; }
@@ -216,6 +216,26 @@ dd { font-size: 2.125rem; font-weight: 700; letter-spacing: -0.02em; font-varian
 .working ol { display: grid; gap: 6px; margin-top: 6px; padding: 14px 16px; border-radius: 14px; background: var(--page); list-style: none; }
 .working li { display: grid; grid-template-columns: 2.4em 1fr; }
 .working li span { overflow-x: auto; }
+
+/* ---------- Study mode ---------- */
+.columns { display: flex; align-items: flex-end; gap: clamp(3px, 1vw, 10px); height: 260px; }
+.column { display: flex; flex: 1; flex-direction: column; justify-content: flex-end; align-items: center; max-width: 56px; height: 100%; font-variant-numeric: tabular-nums; }
+.column b { font-size: 0.9375rem; font-weight: 700; }
+.column span { color: #a79fa6; font-size: 0.8125rem; line-height: 1.8; }
+.column i { flex: none; width: 100%; }
+.column .wasted { border-radius: 6px 6px 0 0; }
+.scored { background: var(--dust); }
+.column .scored { border-radius: 0 0 4px 4px; }
+.partial i { opacity: 0.4; }
+#study .pair { margin-top: 28px; }
+#study .columns { margin-bottom: 14px; }
+#export-help { margin-top: 12px; text-align: center; }
+#csv { display: block; width: 100%; height: 160px; margin-top: 12px; padding: 12px; border: 1px solid var(--edge); border-radius: 14px; font: 0.8125rem/1.5 ui-monospace, monospace; }
+#delete-matches.sure { color: var(--accent); }
+.matches { list-style: none; }
+.matches li { display: grid; grid-template-columns: 1.8em 1fr auto; gap: 12px; align-items: center; min-height: 54px; padding: 8px 18px; }
+.matches li + li { border-top: 1px solid var(--line); }
+.matches em { display: block; }
 
 /* ---------- Mouse only: on phones a tapped button would stay lit ---------- */
 @media (hover: hover) {

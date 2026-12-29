@@ -33,6 +33,18 @@ function choice(r, right, wrong) {
   return { type: 'choice', options, correct: options.indexOf(right), show: right };
 }
 
+// ---- Changing the questions ----
+//
+// Saved matches and shared links only hold a paper code, so the same code must
+// always make the same questions. To add or change one:
+//   1. Add 1 to BANK.
+//   2. Leave the old template as it is, and give it until: (the old number).
+//   3. Add the new template with a new id and since: (the new number).
+//   4. Add the new fingerprint to tests/bugs.test.js.
+// Old papers keep using the old template. Fixing a typing mistake in the words
+// is fine without any of this.
+const BANK = 1;
+
 const pounds = (n) => `£${n.toLocaleString('en-GB')}`;
 const dydx = frac('dy', 'dx');
 

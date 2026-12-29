@@ -32,13 +32,18 @@ function numbersFor(code, variant, random) {
   return variant === 0 ? random : makeRandom(codeToSeed(code) + variant * 400009);
 }
 
+// The questions that were in use at one version of the question bank.
+function templatesIn(bank) {
+  return TEMPLATES.filter((t) => (t.since || 1) <= bank && bank <= (t.until || Infinity));
+}
+
 // Exam technique: 3 one-mark, 5 three-mark and 1 six-mark question = 24 marks.
 // Each paper mixes quick and slow questions, so what you skip matters.
-function makePaper(code, variant = 0) {
+function makePaper(code, variant = 0, bank = BANK) {
   const random = makeRandom(codeToSeed(code));
 
   function choose(marks, speed, howMany) {
-    const matching = TEMPLATES.filter((t) => t.marks === marks && t.speed === speed);
+    const matching = templatesIn(bank).filter((t) => t.marks === marks && t.speed === speed);
     return random.shuffle(matching).slice(0, howMany);
   }
 
@@ -56,26 +61,29 @@ function makePaper(code, variant = 0) {
     mode: 'technique',
     code,
     variant,
+    bank,
     questions: chosen.map((template, i) => buildQuestion(template, i + 1, numbers)),
   };
 }
 
 // Knowledge race: every 1-mark and 3-mark template in a random order. The list
 // repeats with new numbers, so even a fast player will not run out.
-function makeRace(code, variant = 0) {
+function makeRace(code, variant = 0, bank = BANK) {
   const random = makeRandom(codeToSeed(code) + 1000000);
-  const short = TEMPLATES.filter((t) => t.marks < 6);
+  const short = templatesIn(bank).filter((t) => t.marks < 6);
   const order = [...random.shuffle(short), ...random.shuffle(short), ...random.shuffle(short)];
   const numbers = numbersFor(code, variant, random);
   return {
     mode: 'race',
     code,
     variant,
+    bank,
     questions: order.map((template, i) => buildQuestion(template, i + 1, numbers)),
   };
 }
 
-// The paper that a recording was made on.
-function paperFor({ mode, code, variant }) {
-  return mode === 'race' ? makeRace(code, variant) : makePaper(code, variant);
+// The paper that a recording was made on. Matches saved before versions existed
+// all used version 1.
+function paperFor({ mode, code, variant, bank = 1 }) {
+  return mode === 'race' ? makeRace(code, variant, bank) : makePaper(code, variant, bank);
 }

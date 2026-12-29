@@ -1,9 +1,11 @@
 // app.js
-// Runs the four screens: home, live room, match and result.
+// Runs the five screens: home, live room, match, result and study mode.
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'skip-or-stick-matches';
 const NAME = 'skip-or-stick-name';
+const PLAYER = 'skip-or-stick-player';
+const NOW = 'skip-or-stick-now'; // the match in progress, kept in case of a refresh
 
 let setup = null; // what the home screen is set to: { mode, against, ghost, variant, code }
 let live = null; // the open live room: { room, channel, ticker }, or null
@@ -16,7 +18,7 @@ const marksText = (n) => `${n} mark${n === 1 ? '' : 's'}`;
 
 // Show one screen, hide the others and start at the top.
 function showScreen(name) {
-  for (const id of ['home', 'lobby', 'match', 'result']) $(id).hidden = id !== name;
+  for (const id of ['home', 'lobby', 'match', 'result', 'study']) $(id).hidden = id !== name;
   window.scrollTo(0, 0);
 }
 
@@ -156,10 +158,10 @@ async function openRoom() {
   }
 }
 
-function leaveRoom() {
+function leaveRoom(sayGoodbye = true) {
   if (!live) return;
   clearInterval(live.ticker);
-  live.room.leave();
+  if (sayGoodbye) live.room.leave();
   live.channel.close();
   live = null;
 }
@@ -193,6 +195,7 @@ function updateLobby() {
     return lobbyHtml(String(Math.ceil(left / 1000)), 'Pen and paper ready');
   }
   const friend = room.friend && escapeText(room.friend.name);
+  if (room.outdated && !room.friend) return lobbyHtml('Different versions', 'You and your friend have different versions of this page. Both refresh, then try again.');
   if (room.full) return lobbyHtml('Room full', 'Two people are already in this room.');
   if (room.host && !friend) return lobbyHtml(room.code, 'Your friend chooses Live and types this code.');
   if (room.host) return lobbyHtml(room.code, `${friend} is here.`, '<button type="button" id="start-live" class="main">Start</button>');
@@ -226,27 +229,32 @@ function makeRival({ mode, code, ghost, link }, paper) {
     const { friend } = live.room;
     const blank = newRecording(mode, code, MATCH_SECONDS);
     endRecording(blank, 0);
-    return { name: friend.name, paper, recording: blank, friend };
+    return { name: friend.name, paper, recording: friend.recording || blank, friend };
   }
   if (!ghost) return null;
   return { name: link === '' ? 'Your ghost' : ghost.name || 'Your friend', paper: paperFor(ghost), recording: ghost };
 }
 
-function startMatch() {
+// Start a match, or carry on with one that was saved before a refresh.
+function startMatch(saved = null) {
   const { mode, code, variant } = setup;
-  const paper = paperFor({ mode, code, variant });
+  const paper = paperFor({ mode, code, variant, bank: saved ? saved.recording.bank : BANK });
 
   match = {
     paper,
-    recording: newRecording(mode, code, MATCH_SECONDS, variant),
+    recording: saved ? saved.recording : newRecording(mode, code, MATCH_SECONDS, variant),
     ghost: makeRival(setup, paper),
-    startedAt: live ? live.room.startAt : Date.now(),
+    startedAt: saved ? saved.startedAt : live ? live.room.startAt : Date.now(),
     openId: null,
     ticker: setInterval(tick, 200),
+    spent: null, // overtime already used on a part before a refresh
     warned: false,
     overtime: null, // filled in when overtime starts
   };
-  match.recording.date = new Date().toISOString();
+  if (!saved) {
+    match.recording.date = new Date().toISOString();
+    match.recording.against = setup.against;
+  }
   if (live) live.room.mine = match.recording;
 
   $('match').className = mode;
@@ -256,9 +264,92 @@ function startMatch() {
   $('finish').hidden = false;
   resetFinish();
   showScreen('match');
+  if (saved) return carryOn(saved);
   if (mode === 'race') openPart('1');
   else drawPage();
+  saveProgress();
   tick();
+}
+
+// ==================== Surviving a refresh ====================
+
+// Save the match in progress. sessionStorage belongs to one tab, so it survives
+// a refresh but does not start the same match in a second tab.
+function saveProgress() {
+  if (!match) return;
+  const { recording, startedAt, openId, overtime, ghost } = match;
+  const friend = ghost && ghost.friend;
+  const progress = {
+    setup: { ...setup, ghost: friend ? null : setup.ghost },
+    recording,
+    startedAt,
+    openId,
+    draft: openId === null ? '' : typedAnswer(),
+    spent: overtime && openId !== null ? { part: openId, seconds: overtime.earlier + overtimeSeconds() } : match.spent,
+    room: friend ? { me: live ? live.room.me : '', name: live ? live.room.name : '', host: live ? live.room.host : false, startAt: startedAt, friend } : null,
+  };
+  try {
+    sessionStorage.setItem(NOW, JSON.stringify(progress));
+    match.safe = true;
+  } catch {
+    match.safe = false;
+  }
+}
+
+function clearProgress() {
+  try {
+    sessionStorage.removeItem(NOW);
+  } catch { /* nothing was saved */ }
+}
+
+// Runs when the page opens. Returns true if there was a match to go back to.
+function resumeMatch() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(NOW));
+    if (!saved) return false;
+    setup = saved.setup;
+    if (saved.room) rejoinRoom(saved.room);
+    startMatch(saved);
+    return true;
+  } catch (error) {
+    console.warn('The match could not be brought back.', error);
+    if (match) clearInterval(match.ticker);
+    match = null;
+    clearProgress();
+    return false;
+  }
+}
+
+// Put the screen back as it was. The clock kept running, as it would in an exam.
+function carryOn(saved) {
+  if (match.recording.endedAt !== null) { // the refresh was after the 5 minutes
+    clearInterval(match.ticker);
+    match.spent = saved.spent;
+    return afterMatch();
+  }
+  match.openId = saved.openId;
+  drawPage();
+  if ($('box')) $('box').value = saved.draft;
+  const option = document.querySelector(`#answer input[value="${saved.draft}"]`);
+  if (option) option.checked = true;
+  if ($('stick')) $('stick').disabled = typedAnswer() === '';
+  saveProgress();
+  tick(); // hands in straight away if the time has run out
+}
+
+// Go back into a live room as the same player. The match carries on even if
+// this never connects.
+function rejoinRoom({ me, name, host, startAt, friend }) {
+  const { mode, code } = setup;
+  const offline = { send() {}, close() {} };
+  const room = makeRoom({ me, host, code, mode, name, send: (message) => live && live.channel.send(message), onChange: updateRoom });
+  room.friend = { ...friend, heardAt: Date.now() };
+  room.startAt = startAt;
+  live = { room, channel: offline, ticker: setInterval(room.tick, 500), shown: '' };
+  openChannel(`skip-or-stick-${code}`, room.receive).then((channel) => {
+    if (live && live.room === room) live.channel = channel;
+    else channel.close();
+  }, () => {});
 }
 
 // Seconds since the start. It uses the real clock instead of counting ticks,
@@ -269,7 +360,8 @@ function now() {
 
 function tick() {
   if (match.overtime) {
-    $('clock').textContent = clockText(match.overtime.before + overtimeSeconds());
+    $('clock').textContent = clockText(match.overtime.before + match.overtime.earlier + overtimeSeconds());
+    saveProgress(); // so a refresh keeps the stopwatch's time
     return;
   }
   const left = MATCH_SECONDS - now();
@@ -290,7 +382,7 @@ function rivalStatus() {
   const { paper, recording, friend } = match.ghost;
   if (!friend) return ghostStatus(paper, recording, now());
   if (friend.finished) return 'finished';
-  if (live.room.isLost()) return 'lost connection';
+  if (!live || live.room.isLost()) return 'lost connection';
   return ghostStatus(paper, { ...recording, endedAt: Infinity }, MATCH_SECONDS);
 }
 
@@ -323,6 +415,7 @@ function openPart(id) {
   tellFriend();
   resetFinish();
   drawPage();
+  saveProgress();
 }
 
 // "Stick": save, then go to the next empty part of this question, or back to
@@ -381,7 +474,7 @@ function backToList() {
 // about the questions they finished in time.
 function offerOvertime() {
   const left = unfinishedParts(match.paper, match.recording);
-  match.overtime = { queue: left.map((part) => part.id), place: 0, startedAt: 0, before: 0 };
+  match.overtime = { queue: left.map((part) => part.id), place: 0, startedAt: 0, before: 0, earlier: 0 };
   match.openId = null;
   $('match').className = 'overtime offer';
   $('caption').textContent = '';
@@ -415,6 +508,9 @@ function openOvertimePart() {
   match.openId = queue[place];
   match.overtime.before = secondsPerPart(match.recording)[match.openId] || 0;
   match.overtime.startedAt = Date.now();
+  // After a refresh, add the overtime this part had already used.
+  match.overtime.earlier = match.spent && match.spent.part === match.openId ? match.spent.seconds : 0;
+  match.spent = null;
   $('caption').textContent = `Overtime, ${place + 1} of ${queue.length}`;
   resetFinish();
   drawPage();
@@ -422,7 +518,7 @@ function openOvertimePart() {
 }
 
 function finishOvertimePart(value) {
-  recordOvertime(match.recording, match.openId, overtimeSeconds(), value);
+  recordOvertime(match.recording, match.openId, match.overtime.earlier + overtimeSeconds(), value);
   tellFriend();
   match.overtime.place += 1;
   if (match.overtime.place < match.overtime.queue.length) openOvertimePart();
@@ -497,7 +593,7 @@ function choiceHtml(part, saved) {
 }
 
 function boxHtml(part, saved) {
-  const hint = part.answer.type === '3sf' ? '3 significant figures' : 'Whole number, decimal or fraction';
+  const hint = part.answer.type === '3sf' ? 'Give 3 significant figures' : 'Exact answer. Don’t round: write 7/3, not 2.33';
   // Number keypads on phones often have no minus or slash, so add our own.
   return `<div class="box-row">
       <input id="box" type="text" inputmode="decimal" maxlength="${LONGEST_ANSWER}" placeholder="Answer" aria-label="Answer" autocomplete="off" value="${escapeText(saved)}" aria-describedby="hint">
@@ -529,6 +625,13 @@ function finishMatch(keepTyped = true) {
   endRecording(match.recording, now());
   tellFriend();
   saveMatch(match.recording);
+  afterMatch();
+}
+
+// Overtime comes next if there is anything left to finish.
+function afterMatch() {
+  match.openId = null;
+  saveProgress();
   if (!isRace() && unfinishedParts(match.paper, match.recording).length > 0) offerOvertime();
   else showResult();
 }
@@ -550,10 +653,12 @@ function waitForFriend() {
 function showResult(wait = true) {
   const { paper, recording, ghost } = match;
   const friend = ghost && ghost.friend;
-  if (friend && wait && !friend.finished && !live.room.isLost()) return waitForFriend();
+  if (friend && wait && !friend.finished && live && !live.room.isLost()) return waitForFriend();
   clearInterval(match.ticker);
+  if (paper.mode === 'technique') recording.summary = summarise(paper, recording); // for study mode
   saveMatch(recording); // again, now that it includes overtime
   match = null;
+  clearProgress();
   shared = recording;
 
   const players = [{ name: 'You', paper, recording }];
@@ -643,6 +748,7 @@ function markedRows(paper, recording, result) {
         <p class="text">${part.text}</p>
         <p>You: <b>${answer}</b></p>
         ${mine.right ? '' : `<p>Correct answer: <b>${part.answer.show}</b></p>`}
+        ${isRounded(part.answer, mine.typed) ? '<p class="note">So close. You rounded, but this needed an exact answer.</p>' : ''}
         ${overtimeText(part, recording.overtime[part.id])}
         <ol>${part.scheme.map(([mark, line]) => `<li><b>${mark}</b><span>${line}</span></li>`).join('')}</ol>
       </div>
@@ -677,7 +783,74 @@ async function copyLink() {
   }
 }
 
+// ==================== Study mode ====================
+
+// A random ID, so several people's files can be told apart without names.
+function playerId() {
+  try {
+    if (!localStorage.getItem(PLAYER)) localStorage.setItem(PLAYER, newCode());
+    return localStorage.getItem(PLAYER);
+  } catch {
+    return 'NONE';
+  }
+}
+
+function openStudy() {
+  $('study').innerHTML = studyHtml(studyRows(loadMatches()), playerId());
+  showScreen('study');
+  $('study').querySelector('h1').focus();
+}
+
+// Save the file. A preview frame blocks downloads, so copy the text there.
+async function exportCsv() {
+  const csv = studyCsv(studyRows(loadMatches()), playerId());
+  if (window.top === window) {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+    link.download = `skip-or-stick-${playerId()}.csv`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    $('export-help').textContent = `Saved as ${link.download}.`;
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(csv);
+    $('export-help').textContent = 'Copied. Paste it into a spreadsheet or a text file.';
+  } catch {
+    $('export-help').textContent = 'Downloads are blocked here. Select this and copy it:';
+    $('csv').hidden = false;
+    $('csv').value = csv;
+    $('csv').select();
+  }
+}
+
+// The first press asks and the second deletes. The next player gets a new ID,
+// so friends can take turns on one laptop.
+function deleteMatches() {
+  const button = $('delete-matches');
+  if (!button.classList.contains('sure')) {
+    button.classList.add('sure');
+    button.textContent = 'Delete them all?';
+    $('export-help').textContent = 'This can’t be undone. Export first if you need the data.';
+    return;
+  }
+  try {
+    localStorage.removeItem(STORE);
+    localStorage.removeItem(PLAYER);
+  } catch { /* nothing was saved */ }
+  openStudy();
+}
+
 // ==================== Buttons ====================
+
+$('open-study').addEventListener('click', openStudy);
+$('study').addEventListener('click', (event) => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  if (button.id === 'leave-study') goHome();
+  if (button.id === 'export') exportCsv();
+  if (button.id === 'delete-matches') deleteMatches();
+});
 
 $('setup').addEventListener('input', updateSetup);
 $('setup').addEventListener('submit', (event) => {
@@ -699,7 +872,9 @@ $('lobby').addEventListener('click', (event) => {
     startMatch();
   }
 });
-window.addEventListener('pagehide', leaveRoom); // closing the tab tells your friend
+// Closing the tab tells your friend you have gone. In a match it stays quiet,
+// because this could be a refresh and you may be back in a second.
+window.addEventListener('pagehide', () => leaveRoom(match === null));
 $('new-code').addEventListener('click', () => {
   $('code').value = newCode();
   updateSetup();
@@ -720,6 +895,7 @@ $('match').addEventListener('click', (event) => {
     box.setRangeText(button.dataset.key, box.selectionStart, box.selectionEnd, 'end');
     box.focus();
     $('stick').disabled = false;
+    saveProgress();
   }
   if (button.dataset.part) {
     saveAnswer();
@@ -729,7 +905,10 @@ $('match').addEventListener('click', (event) => {
 });
 
 // Stick only works once there is something to save.
-$('match').addEventListener('input', () => { $('stick').disabled = typedAnswer() === ''; });
+$('match').addEventListener('input', () => {
+  $('stick').disabled = typedAnswer() === '';
+  saveProgress();
+});
 $('match').addEventListener('submit', (event) => {
   event.preventDefault();
   if (match) stick();
@@ -785,8 +964,11 @@ function clearKeyboard() {
 }
 if (window.visualViewport) visualViewport.addEventListener('resize', clearKeyboard);
 
-// Refreshing or closing the page would lose the match, so ask first.
-window.addEventListener('beforeunload', (event) => { if (match) event.preventDefault(); });
+// A refresh brings the match back. Only ask first if it could not be saved.
+window.addEventListener('beforeunload', (event) => { if (match && !match.safe) event.preventDefault(); });
+
+// Going back to a page the browser had frozen: start again from the saved match.
+window.addEventListener('pageshow', (event) => { if (event.persisted && match) location.reload(); });
 
 // ==================== Opening the page ====================
 
@@ -802,5 +984,5 @@ function openLink() {
 $('code').value = newCode();
 $('my-name').value = loadName();
 updateSetup();
-openLink();
+if (!resumeMatch()) openLink();
 window.addEventListener('hashchange', openLink);

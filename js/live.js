@@ -79,17 +79,19 @@ function openChannel(name, onMessage) {
 //   state    both: my whole recording so far, sent on every change
 //   bye      both: I've left
 // send passes a message to the channel. onChange runs when anything changes.
-function makeRoom({ host, code, mode, name, send, onChange, clock = Date.now }) {
-  const me = Math.random().toString(36).slice(2, 12);
+function makeRoom({ host, code, mode, name, send, onChange, clock = Date.now, me = Math.random().toString(36).slice(2, 12) }) {
   const say = (type, more = {}) => send({ from: me, type, ...more });
   let ticks = 0;
 
   const room = {
+    me, // a random ID, so each player knows whose message it is
+    name,
     host,
     code,
     mode, // the guest only knows this once the host says welcome
     friend: null,
     full: false,
+    outdated: false, // the two pages have different versions of the questions
     startAt: null,
     mine: null, // my own recording, once the match starts
   };
@@ -111,14 +113,22 @@ function makeRoom({ host, code, mode, name, send, onChange, clock = Date.now }) 
     if (message.from === me || (message.to !== undefined && message.to !== me)) return;
     const known = room.friend !== null && room.friend.id === message.from;
 
+    // Different versions would give the two players different papers.
+    if (['hello', 'welcome'].includes(message.type) && room.friend === null && message.bank !== BANK) {
+      room.outdated = true;
+      if (host) say('welcome', { to: message.from, name, mode, bank: BANK }); // so the guest finds out too
+      return onChange();
+    }
     if (message.type === 'hello' && host && room.startAt === null) {
       if (room.friend === null) meet(message);
-      if (room.friend.id === message.from) say('welcome', { to: message.from, name, mode });
+      room.outdated = false;
+      if (room.friend.id === message.from) say('welcome', { to: message.from, name, mode, bank: BANK });
       else say('full', { to: message.from });
     }
     if (message.type === 'full' && !host && room.friend === null) room.full = true;
     if (message.type === 'welcome' && !host && room.friend === null && ['technique', 'race'].includes(message.mode)) {
       room.mode = message.mode;
+      room.outdated = false;
       meet(message);
     }
     if (message.type === 'start' && !host && known && room.startAt === null && message.in >= 0 && message.in <= 5000) {
@@ -126,7 +136,7 @@ function makeRoom({ host, code, mode, name, send, onChange, clock = Date.now }) 
     }
     if (message.type === 'state' && known) {
       const recording = readGhost(String(message.recording));
-      if (recording && recording.code === code && recording.mode === room.mode && recording.variant === 0) {
+      if (recording && recording.code === code && recording.mode === room.mode && recording.variant === 0 && recording.bank === BANK) {
         room.friend.recording = recording;
         room.friend.finished = message.finished === true;
       }
@@ -158,7 +168,7 @@ function makeRoom({ host, code, mode, name, send, onChange, clock = Date.now }) 
   // Runs twice a second while the room is open.
   room.tick = () => {
     if (room.startAt === null) {
-      if (!host && !room.full && ticks % 4 === 0) say('hello', { name });
+      if (!host && !room.full && ticks % 4 === 0) say('hello', { name, bank: BANK });
       if (host && room.friend && room.isLost()) room.friend = null;
     } else if (clock() < room.startAt) {
       if (host) say('start', { in: room.startAt - clock() });

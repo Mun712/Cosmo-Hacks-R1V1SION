@@ -13,6 +13,7 @@ function packGhost(recording, name) {
     m: recording.mode,
     c: recording.code,
     v: recording.variant,
+    b: recording.bank || 1,
     n: name,
     z: tenths(recording.endedAt),
     // [time, part] means opened. [time, part, value] means answered.
@@ -37,6 +38,7 @@ function readGhost(text) {
       mode: short.m,
       code: short.c,
       variant: short.v,
+      bank: short.b,
       name: short.n,
       endedAt: short.z,
       events: short.e.map(([t, part, value]) => (value === undefined
@@ -51,16 +53,17 @@ function readGhost(text) {
 
 // A link can be edited by anyone, so check every value and build a clean copy.
 function checkRecording(data) {
-  const { mode, variant = 0, events, endedAt, overtime = {} } = data;
+  const { mode, variant = 0, bank = 1, events, endedAt, overtime = {} } = data;
   const code = cleanCode(String(data.code));
   const between = (n, low, high) => typeof n === 'number' && n >= low && n <= high;
   const isAnswer = (value) => typeof value === 'string' && value.length <= LONGEST_ANSWER;
 
   if (mode !== 'technique' && mode !== 'race') return null;
   if (code === null || !Number.isInteger(variant) || !between(variant, 0, 9999)) return null;
+  if (!Number.isInteger(bank) || !between(bank, 1, BANK)) return null; // made with questions we don't have
   if (!Array.isArray(events) || events.length === 0 || events.length > 5000) return null;
 
-  const clean = newRecording(mode, code, MATCH_SECONDS, variant);
+  const clean = newRecording(mode, code, MATCH_SECONDS, variant, bank);
   clean.name = typeof data.name === 'string' ? data.name.trim().slice(0, LONGEST_NAME) : '';
   const ids = allParts(paperFor(clean)).map((part) => part.id);
 

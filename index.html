@@ -48,6 +48,7 @@
         <p id="code-help" class="note">The same code always gives the same questions.</p>
       </details>
     </form>
+    <button type="button" id="open-study" class="link">Study mode</button>
   </main>
 
   <!-- LIVE ROOM: waiting for a friend -->
@@ -73,7 +74,10 @@
   </main>
 
   <!-- RESULT -->
-  <main id="result" hidden></main>
+  <main id="result" class="wide" hidden></main>
+
+  <!-- STUDY MODE: choice gap across matches -->
+  <main id="study" class="wide done" hidden></main>
 
   <script src="js/random.js"></script>
   <script src="js/maths.js"></script>
@@ -86,6 +90,7 @@
   <script src="js/settings.js"></script>
   <script src="js/live.js"></script>
   <script src="js/replay.js"></script>
+  <script src="js/study.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

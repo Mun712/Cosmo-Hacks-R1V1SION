@@ -2,11 +2,21 @@
 // Decides whether an answer is right, then adds up the marks.
 
 // Turn typed text into a number. Returns null if it cannot be read.
-// It accepts 0.5, .5, 1/2, -3, 1,200 and "x = 3".
+// It accepts 0.5, .5, 1/2, 3 1/2, -3, 1,200 and "x = 3".
 function readNumber(text) {
-  let clean = String(text).replace(/[−–]/g, '-').replace(/\s/g, '');
-  clean = clean.replace(/^[a-zA-Z]=/, '');
-  if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(clean)) clean = clean.replace(/,/g, '');
+  let clean = String(text).replace(/[−–]/g, '-').trim();
+  clean = clean.replace(/^[a-zA-Z]\s*=\s*/, '').replace(/\s*([-/])\s*/g, '$1');
+
+  // A mixed number such as 3 1/2 means 3 + 1/2.
+  const mixed = clean.match(/^(-?)(\d+)\s+(\d+)\/(\d+)$/);
+  if (mixed) {
+    const [whole, over, under] = mixed.slice(2).map(Number);
+    if (over >= under) return null; // 3 5/2 is not a proper mixed number
+    return (mixed[1] === '-' ? -1 : 1) * (whole + over / under);
+  }
+
+  // 12,000 and 12 000 are fine. Any other space or comma is unclear.
+  if (/^-?\d{1,3}([ ,]\d{3})+(\.\d+)?$/.test(clean)) clean = clean.replace(/[ ,]/g, '');
 
   const number = '-?(?:\\d+\\.?\\d*|\\.\\d+)';
   const match = clean.match(new RegExp(`^(${number})(?:/(${number}))?$`));
@@ -36,6 +46,15 @@ function isRight(answer, typed) {
   const target = round3(answer.value);
   const unit = 10 ** (Math.floor(Math.log10(Math.abs(target))) - 2);
   return Math.abs(n - target) <= unit / 2 + 1e-9;
+}
+
+// Was this the right value, but rounded, when the question wanted it exact?
+// It still scores nothing, but the marked paper can say why.
+function isRounded(answer, typed) {
+  if (answer.type !== 'exact' || isRight(answer, typed)) return false;
+  const n = readNumber(typed);
+  const decimals = (String(typed).split('.')[1] || '').length;
+  return n !== null && decimals > 0 && Number(answer.value.toFixed(decimals)) === n;
 }
 
 // Is there an answer the marker can read? Something like "3√2" does not count,
@@ -121,10 +140,14 @@ function markMatch(paper, recording) {
 //   exam technique: most marks, then whoever reached that score first
 //   knowledge race: most correct, then fewest wrong, then whoever got there first
 // Returns 'first', 'second' or 'draw'.
+//
+// Times are compared in tenths of a second, because that is how they are sent
+// between players. If each player used their own exact time, both could win.
 function winner(first, second, mode) {
+  const tenths = (result) => Math.round(result.reachedAt * 10);
   const rank = (result) => (mode === 'race'
-    ? [result.correct, -result.wrong, -result.reachedAt]
-    : [result.total, -result.reachedAt]);
+    ? [result.correct, -result.wrong, -tenths(result)]
+    : [result.total, -tenths(result)]);
   const [a, b] = [rank(first), rank(second)];
   for (let i = 0; i < a.length; i++) {
     if (a[i] !== b[i]) return a[i] > b[i] ? 'first' : 'second';
