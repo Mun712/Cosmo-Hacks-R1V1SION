@@ -1,0 +1,29 @@
+# AI log
+
+A complete record of what AI did on this project and what I did.
+AI tool: Claude, used through Claude Code.
+
+## Stage 1: one-player match (29 December 2026)
+
+### Me
+- The idea: skipping as a skill, most marks wins, overtime, best route, choice gap and replay.
+- The match rules, the two modes, the colour scheme and the order of the build.
+- Decisions: AQA AS-level Maths only; no marks shown until the 5 minutes end.
+- Asked the AI to write the best-route function in Stage 2.
+
+### AI
+- Pointed out problems in the plan: only two mixes of 1, 3 and 6 marks make 24 from
+  nine questions; skipping needs slow 1-mark and quick 3-mark questions; the best route
+  must treat each part as its own item, or it can come out below the real score.
+- Suggested pure maths only, numbers that change with a paper code, and the detailed
+  knowledge race rules. I accepted these.
+- Wrote all the code in `js/`, `index.html` and `style.css`.
+- Wrote all 38 question templates and their mark schemes. It downloaded AQA AS papers
+  (7356, 2018 to 2024) and skimmed some of them for topics, layout and mark sizes.
+  The wording and numbers are its own.
+- Guessed which questions are quick, steady or slow. Not yet tested on real students.
+- Wrote and ran 57 automated tests, and played matches in a scripted browser.
+
+### Other people's work
+- Fonts: Barlow Condensed and STIX Two Math, both under the SIL Open Font License
+  (licence files are in `fonts/`).

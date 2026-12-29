@@ -1,0 +1,165 @@
+/* Skip or Stick
+   Three colours: Dark Amaranth, Dust Grey and Ink Black.
+   Amaranth on black is too hard to read (contrast 1.97), so it is never used
+   for text there. Amaranth on grey is 7.6 and grey on black is 15. */
+
+@font-face { font-family: 'Barlow Condensed'; font-weight: 600; font-display: swap; src: url('fonts/barlow-condensed-600.woff2') format('woff2'); }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 800; font-display: swap; src: url('fonts/barlow-condensed-800.woff2') format('woff2'); }
+@font-face { font-family: 'STIX Two Math'; font-display: swap; src: url('fonts/stix-two-math.woff2') format('woff2'); }
+
+:root {
+  --amaranth: #840032;
+  --grey: #e5dada;
+  --ink: #02040f;
+  --board: 'Barlow Condensed', 'Arial Narrow', Arial, sans-serif; /* scoreboard */
+  --exam: 'Times New Roman', Times, serif;                        /* exam paper */
+  --gutter: max(16px, 5vw);
+}
+
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--grey); color: var(--ink); color-scheme: light; font: 600 18px/1.4 var(--board); overflow-x: clip; }
+h1, h2, h3, p, ol, dl, dd, fieldset { margin: 0; padding: 0; border: 0; }
+h1, h2, h3 { line-height: 1; font-weight: 800; }
+h1:focus { outline: none; } /* focused by script, only so screen readers read it */
+
+button, input { font: inherit; color: inherit; border-radius: 0; }
+button { font-family: var(--board); font-weight: 600; min-height: 48px; padding: 8px 20px; border: 2px solid var(--ink); background: var(--ink); color: var(--grey); font-size: 20px; cursor: pointer; }
+button.plain { background: none; color: inherit; border-color: currentColor; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; box-shadow: 0 0 0 3px var(--grey); }
+
+.actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.hidden-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+math { font-family: 'STIX Two Math', 'Cambria Math', math, serif; }
+
+/* ---------- Home ---------- */
+.title { background: var(--amaranth); color: var(--grey); padding: clamp(32px, 7vw, 88px) var(--gutter) clamp(24px, 4vw, 48px); }
+.title h1 { font-size: clamp(64px, 17vw, 220px); line-height: 0.82; text-transform: uppercase; letter-spacing: -0.02em; }
+.title p { margin-top: 24px; font-size: clamp(22px, 3vw, 34px); line-height: 1.15; }
+
+.taster { display: flex; background: var(--grey); border-block: 6px solid var(--ink); }
+.taster i { padding: 8px 0; background: var(--ink); color: var(--grey); font: 800 clamp(22px, 4vw, 44px)/1.2 var(--board); text-align: center; border-right: 2px solid var(--grey); }
+.taster i:last-child { border-right: 0; }
+.taster .skipped { color: var(--ink); background: repeating-linear-gradient(135deg, var(--grey) 0 7px, #c3b1b5 7px 10px); }
+
+.modes { display: grid; grid-template-columns: 1fr 1fr; }
+.modes section { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; padding: clamp(28px, 4vw, 56px) var(--gutter); }
+.modes h2 { font-size: clamp(36px, 5vw, 60px); }
+.modes p { max-width: 34em; font-size: 20px; flex: 1; }
+.modes .dark { background: var(--ink); color: var(--grey); }
+.modes .dark button { background: var(--grey); color: var(--ink); border-color: var(--grey); }
+.modes .dark :focus-visible { outline-color: var(--grey); box-shadow: none; }
+
+.code-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 28px var(--gutter) 12px; border-top: 6px solid var(--ink); }
+.code-row label { font-size: 22px; }
+#code { width: 5.2em; height: 56px; padding: 0 8px; border: 2px solid var(--ink); background: none; font-size: 32px; font-weight: 800; letter-spacing: 0.08em; text-align: center; text-transform: uppercase; }
+.small { padding: 0 var(--gutter) 40px; }
+.warning { color: var(--amaranth); font-weight: 800; text-decoration: underline; }
+
+/* ---------- Match: scoreboard ---------- */
+.board { position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 8px var(--gutter) 14px; background: var(--ink); color: var(--grey); }
+#clock { font-size: clamp(56px, 10vw, 96px); font-weight: 800; line-height: 0.9; font-variant-numeric: tabular-nums; }
+#hand-in { justify-self: end; background: none; border-color: var(--grey); font-size: 18px; padding: 6px 14px; }
+#hand-in.sure { background: var(--grey); color: var(--ink); }
+.board :focus-visible { outline-color: var(--grey); box-shadow: none; }
+.time-bar { position: absolute; inset: auto 0 0 0; height: 6px; background: #4a4350; }
+#time-left { height: 100%; background: var(--grey); }
+.last-30 .board { background: var(--amaranth); }
+
+/* ---------- Match: the nine questions ---------- */
+#strip { display: grid; grid-template-columns: repeat(9, 1fr); border-bottom: 2px solid var(--ink); }
+#strip button { display: grid; justify-items: center; align-content: start; min-height: 72px; padding: 6px 0; border: 0; border-right: 1px solid var(--ink); background: none; color: var(--ink); line-height: 1.1; }
+#strip button:last-child { border-right: 0; }
+#strip b { font-size: 26px; font-weight: 800; }
+#strip span { font-size: 16px; }
+#strip em { height: 18px; font: 800 16px/1.1 var(--board); }
+#strip .done { background: var(--ink); color: var(--grey); border-right-color: var(--grey); }
+#strip .open { background: var(--amaranth); color: var(--grey); }
+#strip :focus-visible { outline-offset: -5px; outline-color: currentColor; box-shadow: none; }
+
+#page { max-width: 980px; margin: auto; padding: 28px var(--gutter) 64px; }
+#page > h2 { font-size: 36px; margin-bottom: 12px; }
+.list { list-style: none; border-top: 2px solid var(--ink); }
+.list button { display: grid; grid-template-columns: 2em 1fr auto auto; gap: 4px 16px; align-items: baseline; width: 100%; padding: 12px 4px; border: 0; border-bottom: 1px solid var(--ink); background: none; color: var(--ink); text-align: left; font-size: 21px; }
+.list b { font-weight: 800; }
+.list em { font-style: normal; font-size: 17px; }
+
+/* ---------- One question, laid out like an exam paper ---------- */
+.question { display: grid; grid-template-columns: 64px 1fr; font: 21px/1.6 var(--exam); }
+.question h2, .question h3 { font: 700 21px/1.6 var(--exam); }
+.question p + p, .parts + p { margin-top: 12px; }
+.question .marks { text-align: right; font-weight: 700; }
+.parts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.parts button { padding: 6px 14px; background: none; color: var(--ink); font-size: 18px; }
+
+.parts [aria-current] { background: var(--amaranth); border-color: var(--amaranth); color: var(--grey); }
+#answer { display: grid; gap: 14px; margin-top: 20px; }
+#answer label, #hint, .answers, summary { font-family: var(--board); font-weight: 600; }
+#answer > label { font-size: 22px; }
+.box-row { display: flex; gap: 8px; }
+#box { flex: 0 1 280px; height: 56px; padding: 0 10px; border: 0; border-bottom: 3px solid var(--ink); background: #f3eded; font: 700 28px var(--exam); }
+.key { width: 56px; padding: 0; background: none; color: var(--ink); font-size: 26px; }
+.key:active { background: var(--ink); color: var(--grey); }
+
+/* "Circle your answer": the chosen option gets a pen ring. */
+.options { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-top: 12px; }
+.options label { position: relative; display: grid; place-items: center; flex: 1 1 120px; min-height: 84px; padding: 10px 14px; font: 23px var(--exam); cursor: pointer; }
+.options input { position: absolute; opacity: 0; }
+.options label::after { content: ''; position: absolute; inset: 2px 4px; border: 4px solid transparent; border-radius: 48% 52% 55% 45% / 60% 48% 52% 40%; transform: rotate(-3deg); }
+.options label:has(:checked)::after { border-color: var(--amaranth); }
+.options label:has(:focus-visible) { outline: 3px solid var(--ink); }
+
+/* ---------- Result ---------- */
+.score { background: var(--ink); color: var(--grey); padding: clamp(24px, 4vw, 48px) var(--gutter); }
+.score h1 { font-size: clamp(110px, 24vw, 240px); line-height: 0.85; margin: 12px 0 20px; font-variant-numeric: tabular-nums; }
+.score h1 span { font-size: 0.24em; letter-spacing: 0; }
+.score dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 28px; border-top: 2px solid var(--grey); padding-top: 14px; }
+.score dl div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
+.score dd { font-size: 44px; font-weight: 800; line-height: 1; }
+.score .actions button:not(.plain) { background: var(--grey); color: var(--ink); border-color: var(--grey); }
+.score :focus-visible { outline-color: var(--grey); box-shadow: none; }
+
+.marked { max-width: 980px; margin: auto; padding: 36px var(--gutter) 72px; }
+.marked > h2 { font-size: 40px; margin-bottom: 16px; }
+.marked .question { padding: 20px 0; border-top: 2px solid var(--ink); }
+.part { display: grid; grid-template-columns: 1fr auto; gap: 4px 20px; }
+.part + .part, .question > div > p + .part { margin-top: 20px; }
+.part p { margin: 0 !important; }
+.pen { color: var(--amaranth); font: 800 34px/1.1 var(--board); white-space: nowrap; }
+.answers, details { grid-column: 1 / -1; }
+.answers { font-size: 19px; }
+summary { width: fit-content; padding: 10px 0; font-size: 19px; text-decoration: underline; cursor: pointer; }
+details ol { list-style: none; border-left: 4px solid var(--amaranth); padding-left: 16px; }
+details li { display: grid; grid-template-columns: 2.4em 1fr; font-size: 19px; }
+details li span { overflow-x: auto; }
+
+/* ---------- Mouse only: on phones a tapped button would stay lit ---------- */
+@media (hover: hover) {
+  button:hover { background: var(--amaranth); border-color: var(--amaranth); }
+  button.plain:hover { background: var(--ink); border-color: var(--ink); color: var(--grey); }
+  .modes .dark button:hover { background: var(--amaranth); color: var(--grey); }
+  #strip button:hover { text-decoration: underline; }
+  .list button:hover { background: var(--ink); color: var(--grey); }
+  .parts button:hover, .key:hover { background: var(--amaranth); border-color: var(--amaranth); color: var(--grey); }
+  .options label:not(:has(:checked)):hover::after { border-color: #bda8ae; }
+  .score .actions button:hover { background: var(--amaranth); border-color: var(--amaranth); color: var(--grey); }
+}
+
+/* ---------- Phones ---------- */
+@media (max-width: 640px) {
+  .modes { grid-template-columns: 1fr; }
+  .board { grid-template-columns: 1fr auto; row-gap: 0; }
+  #match-name { grid-column: 1 / -1; font-size: 16px; }
+  .question { grid-template-columns: 30px 1fr; font-size: 19px; }
+  .options label { flex-basis: 45%; padding: 10px 4px; }
+  .list button { grid-template-columns: 1.4em 1fr auto; }
+  .list em { grid-column: 2 / -1; grid-row: 2; }
+  .list em:empty { display: none; }
+  .actions button { flex: 1 1 auto; }
+  .part p:first-child { grid-column: 1 / -1; }
+  .part .answers { grid-area: 2 / 1; }
+  .part .pen { grid-area: 2 / 2; }
+  .score dl { gap: 10px; }
+  .score dd { font-size: 36px; }
+  .score dt { font-size: 16px; line-height: 1.2; }
+}
