@@ -26,10 +26,14 @@
       <fieldset class="segments">
         <legend class="hidden-text">Opponent</legend>
         <label><input type="radio" name="against" value="solo" checked><span>Solo</span></label>
-        <label><input type="radio" name="against" value="self"><span>My ghost</span></label>
-        <label><input type="radio" name="against" value="friend"><span>Friend</span></label>
+        <label><input type="radio" name="against" value="ghost"><span>Ghost</span></label>
+        <label><input type="radio" name="against" value="live"><span>Live</span></label>
       </fieldset>
-      <input id="ghost-link" type="text" placeholder="Paste your friend’s link" aria-label="Your friend’s link" autocomplete="off" spellcheck="false" hidden>
+      <input id="ghost-link" type="text" placeholder="Friend’s link (optional)" aria-label="Friend’s link, optional" autocomplete="off" spellcheck="false" hidden>
+      <div id="live-row" class="pair" hidden>
+        <input id="my-name" type="text" maxlength="20" placeholder="Nickname" aria-label="Your nickname" autocomplete="off">
+        <input id="room-code" type="text" maxlength="4" placeholder="Room code" aria-label="Room code, if you have one" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      </div>
       <p id="against-help" class="note" role="status"></p>
 
       <button type="submit" id="start" class="main">Start</button>
@@ -44,6 +48,9 @@
       </details>
     </form>
   </main>
+
+  <!-- LIVE ROOM: waiting for a friend -->
+  <main id="lobby" class="middle" hidden></main>
 
   <!-- MATCH -->
   <main id="match" hidden>
@@ -74,6 +81,8 @@
   <script src="js/paper.js"></script>
   <script src="js/route.js"></script>
   <script src="js/ghost.js"></script>
+  <script src="js/settings.js"></script>
+  <script src="js/live.js"></script>
   <script src="js/replay.js"></script>
   <script src="js/app.js"></script>
 </body>

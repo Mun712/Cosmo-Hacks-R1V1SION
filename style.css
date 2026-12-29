@@ -65,9 +65,12 @@ input[type=text]:focus { outline: 2px solid var(--accent); outline-offset: -1px;
 #setup .note { margin-bottom: 14px; padding: 0 8px; }
 summary { list-style: none; cursor: pointer; }
 summary::-webkit-details-marker { display: none; }
+#room-code:placeholder-shown { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.huge { font-size: 5rem; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; }
+#lobby .main { margin-top: 16px; }
 #code-row summary { display: inline-flex; align-items: center; gap: 0.3em; min-height: 44px; padding: 0 12px; color: var(--accent); font-size: 0.9375rem; font-weight: 500; }
 .code-edit { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 10px; }
-#code { text-align: center; text-transform: uppercase; letter-spacing: 0.12em; font-weight: 600; }
+#code, #room-code { text-align: center; text-transform: uppercase; letter-spacing: 0.12em; font-weight: 600; }
 
 /* ---------- Match: the bar ---------- */
 .bar > div { min-width: 0; }

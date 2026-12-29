@@ -1,11 +1,12 @@
 // app.js
-// Runs the three screens: home, match and result.
+// Runs the four screens: home, live room, match and result.
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'skip-or-stick-matches';
 const NAME = 'skip-or-stick-name';
 
-let setup = null; // what the home screen is set to: { mode, ghost, variant, code }
+let setup = null; // what the home screen is set to: { mode, against, ghost, variant, code }
+let live = null; // the open live room: { room, channel, ticker }, or null
 let match = null; // the match being played, or null
 let shared = null; // the recording on the result screen, ready to send to a friend
 
@@ -15,7 +16,7 @@ const marksText = (n) => `${n} mark${n === 1 ? '' : 's'}`;
 
 // Show one screen, hide the others and start at the top.
 function showScreen(name) {
-  for (const id of ['home', 'match', 'result']) $(id).hidden = id !== name;
+  for (const id of ['home', 'lobby', 'match', 'result']) $(id).hidden = id !== name;
   window.scrollTo(0, 0);
 }
 
@@ -31,6 +32,20 @@ function loadMatches() {
   } catch {
     return [];
   }
+}
+
+function loadName() {
+  try {
+    return localStorage.getItem(NAME) || '';
+  } catch {
+    return '';
+  }
+}
+
+function saveName(name) {
+  try {
+    localStorage.setItem(NAME, name);
+  } catch { /* the name is just not remembered */ }
 }
 
 function saveMatch(recording) {
@@ -64,67 +79,175 @@ function lastMatch(mode) {
 // Read the home screen, work out who the opponent is and update the text.
 function updateSetup() {
   const against = chosen('against');
+  const link = $('ghost-link').value.trim();
+  const roomCode = $('room-code').value.trim();
   let ghost = null;
+  let code = cleanCode($('code').value);
+  let variant = 0;
+  let ready = code !== null;
+  let label = 'Start';
   let help = 'Just you and the clock.';
 
-  if (against === 'friend') {
-    ghost = readGhost($('ghost-link').value);
+  if (against === 'ghost') {
+    // With a link, race that friend. Without one, race your own last match.
+    ghost = link === '' ? lastMatch(chosen('mode')) : readGhost(link);
+    if (ghost && link !== '') choose('mode', ghost.mode);
     if (ghost) {
-      choose('mode', ghost.mode);
-      help = `You’ll race ${ghost.name || 'your friend'} on the same paper.`;
+      code = ghost.code;
+      // Your own ghost gets a new variant, because you have seen the old answers.
+      variant = link === '' ? ghost.variant + 1 : ghost.variant;
+      help = link === '' ? 'Race your last match. Same topics, new numbers.' : `You’ll race ${ghost.name || 'your friend'} on the same paper.`;
     } else {
-      help = $('ghost-link').value.trim() === '' ? 'They tap Challenge after a match to get one.' : 'That link doesn’t work. Copy the whole thing and try again.';
+      help = link === '' ? 'Play a match first, or paste a friend’s link.' : 'That link doesn’t work. Copy the whole thing and try again.';
     }
+    ready = ghost !== null;
   }
-  const mode = chosen('mode');
-  if (against === 'self') {
-    ghost = lastMatch(mode);
-    help = ghost ? 'Race your last match. Same topics, new numbers.' : 'Play a match first, then you can race it here.';
+  if (against === 'live') {
+    code = roomCode === '' ? newCode() : cleanCode(roomCode);
+    ready = code !== null;
+    label = roomCode === '' ? 'Create room' : 'Join room';
+    help = roomCode === '' ? 'Start together. Your friend joins with a code.' : 'Your friend chooses the game.';
   }
 
-  const code = ghost ? ghost.code : cleanCode($('code').value);
-  // Your own ghost gets a new variant, because you have seen the old answers.
-  const variant = ghost ? ghost.variant + (against === 'self' ? 1 : 0) : 0;
-  setup = { mode, against, ghost, variant, code };
+  const mode = chosen('mode');
+  setup = { mode, against, ghost, link, variant, code, joining: roomCode !== '' };
 
   $('mode-help').textContent = MODE_HELP[mode];
   $('against-help').textContent = help;
-  $('ghost-link').hidden = against !== 'friend';
+  $('ghost-link').hidden = against !== 'ghost';
+  $('live-row').hidden = against !== 'live';
   $('code-row').hidden = against !== 'solo';
-  $('code-now').textContent = code || '';
-  $('code-help').textContent = code || against !== 'solo' ? 'The same code always gives the same questions.' : 'A code is 4 letters. It never uses I or O.';
-  $('start').disabled = code === null || (against !== 'solo' && ghost === null);
+  $('code-now').textContent = against === 'solo' && code ? code : '';
+  $('code-help').textContent = ready || against !== 'solo' ? 'The same code always gives the same questions.' : 'A code is 4 letters. It never uses I or O.';
+  $('start').textContent = label;
+  $('start').disabled = !ready;
 }
 
 function goHome() {
+  leaveRoom();
   $('code').value = newCode();
+  $('room-code').value = '';
   choose('against', 'solo');
   updateSetup();
   showScreen('home');
   $('home').querySelector('h1').focus();
 }
 
+// ==================== Live rooms ====================
+
+// Connect, then wait in the lobby. If anything goes wrong, offer a ghost race.
+async function openRoom() {
+  const { mode, code, joining } = setup;
+  const name = $('my-name').value.trim();
+  saveName(name);
+  lobbyHtml('Connecting', '');
+  showScreen('lobby');
+
+  let room = null;
+  try {
+    if (SUPABASE_URL === '') throw new Error('Live rooms are not set up');
+    const channel = await openChannel(`skip-or-stick-${code}`, (message) => room && room.receive(message));
+    room = makeRoom({ host: !joining, code, mode, name, send: channel.send, onChange: updateRoom });
+    live = { room, channel, ticker: setInterval(room.tick, 500), shown: '' };
+    if ($('lobby').hidden) return leaveRoom(); // they went home while it connected
+    room.tick();
+  } catch {
+    if (!$('lobby').hidden) offerGhost();
+  }
+}
+
+function leaveRoom() {
+  if (!live) return;
+  clearInterval(live.ticker);
+  live.room.leave();
+  live.channel.close();
+  live = null;
+}
+
+// Runs whenever something in the room changes.
+function updateRoom() {
+  if (!live) return;
+  const { room } = live;
+  if (match && match.ghost && match.ghost.friend) {
+    if (room.friend.recording) match.ghost.recording = room.friend.recording;
+    if (match.waiting) {
+      $('wait-status').textContent = `${match.ghost.name} is ${rivalStatus()}`;
+      if (room.friend.finished || room.isLost()) showResult();
+    }
+  } else if (!$('lobby').hidden) {
+    updateLobby();
+  }
+}
+
+// Show the right message for this moment in the lobby.
+function updateLobby() {
+  const { room } = live;
+  if (room.startAt !== null) {
+    const left = room.startAt - Date.now();
+    if (left <= 0) {
+      setup = { ...setup, mode: room.mode, code: room.code, variant: 0, ghost: null };
+      startMatch();
+      return;
+    }
+    setTimeout(updateRoom, Math.min(left, 100)); // check often, so both start on time
+    return lobbyHtml(String(Math.ceil(left / 1000)), 'Pen and paper ready');
+  }
+  const friend = room.friend && escapeText(room.friend.name);
+  if (room.full) return lobbyHtml('Room full', 'Two people are already in this room.');
+  if (room.host && !friend) return lobbyHtml(room.code, 'Your friend chooses Live and types this code.');
+  if (room.host) return lobbyHtml(room.code, `${friend} is here.`, '<button type="button" id="start-live" class="main">Start</button>');
+  if (!friend) return lobbyHtml('Joining', `Looking for room ${room.code}. Check the code if this takes a while.`);
+  return lobbyHtml('You’re in', `Waiting for ${friend} to start ${room.mode === 'race' ? 'a knowledge race' : 'exam technique'}.`);
+}
+
+// Only redraw when the words change, so buttons keep working while you tap.
+function lobbyHtml(title, text, button = '') {
+  const html = `<h1 class="${/^[A-Z]{4}$|^\d$/.test(title) ? 'huge' : ''}">${title}</h1>
+    <p class="intro" role="status">${text}</p>${button}
+    <button type="button" id="leave" class="link">${button || title.length === 1 ? 'Leave' : 'Home'}</button>`;
+  if (live && live.shown === html) return;
+  if (live) live.shown = html;
+  $('lobby').innerHTML = html;
+}
+
+// Live is not working, so offer the version that always does.
+function offerGhost() {
+  const ghost = lastMatch(setup.mode);
+  lobbyHtml('Race a ghost instead', `Live rooms can’t connect right now. ${ghost ? 'You can race your last match, with no internet needed.' : 'Play once, then race your own ghost or send it to a friend.'}`,
+    `<button type="button" id="ghost-instead" class="main">${ghost ? 'Race my ghost' : 'Play solo'}</button>`);
+}
+
 // ==================== Starting and the clock ====================
 
+// The other player, if there is one. In a live match, friend is the person in
+// the room, and their recording keeps changing.
+function makeRival({ mode, code, ghost, link }, paper) {
+  if (live) {
+    const { friend } = live.room;
+    const blank = newRecording(mode, code, MATCH_SECONDS);
+    endRecording(blank, 0);
+    return { name: friend.name, paper, recording: blank, friend };
+  }
+  if (!ghost) return null;
+  return { name: link === '' ? 'Your ghost' : ghost.name || 'Your friend', paper: paperFor(ghost), recording: ghost };
+}
+
 function startMatch() {
-  const { mode, code, variant, ghost, against } = setup;
+  const { mode, code, variant } = setup;
   const paper = paperFor({ mode, code, variant });
 
   match = {
     paper,
     recording: newRecording(mode, code, MATCH_SECONDS, variant),
-    ghost: ghost && {
-      name: against === 'self' ? 'Your ghost' : ghost.name || 'Your friend',
-      recording: ghost,
-      paper: paperFor(ghost),
-    },
-    startedAt: Date.now(),
+    ghost: makeRival(setup, paper),
+    startedAt: live ? live.room.startAt : Date.now(),
     openId: null,
     ticker: setInterval(tick, 200),
     warned: false,
     overtime: null, // filled in when overtime starts
   };
   match.recording.date = new Date().toISOString();
+  if (live) live.room.mine = match.recording;
 
   $('match').className = mode;
   $('announce').textContent = '';
@@ -152,15 +275,22 @@ function tick() {
   $('clock').textContent = clockText(Math.ceil(left));
   $('time-left').style.width = `${(left / MATCH_SECONDS) * 100}%`;
   $('match').classList.toggle('last-30', left <= 30);
-  if (match.ghost) {
-    const { name, paper, recording } = match.ghost;
-    $('caption').textContent = `${name}: ${ghostStatus(paper, recording, now())}`;
-  }
+  if (match.ghost) $('caption').textContent = `${match.ghost.name}: ${rivalStatus()}`;
   if (left <= 30 && !match.warned) {
     match.warned = true;
     $('announce').textContent = '30 seconds left';
   }
   if (left <= 0) finishMatch();
+}
+
+// What the other player is doing now. For a friend, use everything they have
+// sent, and only say "finished" when they say so.
+function rivalStatus() {
+  const { paper, recording, friend } = match.ghost;
+  if (!friend) return ghostStatus(paper, recording, now());
+  if (friend.finished) return 'finished';
+  if (live.room.isLost()) return 'lost connection';
+  return ghostStatus(paper, { ...recording, endedAt: Infinity }, MATCH_SECONDS);
 }
 
 // ==================== Answering ====================
@@ -181,10 +311,15 @@ function saveAnswer() {
   if (typed !== saved) record(match.recording, now(), 'answer', match.openId, typed);
 }
 
+function tellFriend() {
+  if (live) live.room.shareState();
+}
+
 // Open a part, or go back to the questions if id is null.
 function openPart(id) {
   match.openId = id;
   record(match.recording, now(), 'open', id);
+  tellFriend();
   resetFinish();
   drawPage();
 }
@@ -274,6 +409,7 @@ function openOvertimePart() {
 
 function finishOvertimePart(value) {
   recordOvertime(match.recording, match.openId, overtimeSeconds(), value);
+  tellFriend();
   match.overtime.place += 1;
   if (match.overtime.place < match.overtime.queue.length) openOvertimePart();
   else showResult();
@@ -363,14 +499,30 @@ function finishMatch(keepTyped = true) {
   clearInterval(match.ticker);
   if (keepTyped) saveAnswer();
   endRecording(match.recording, now());
+  tellFriend();
   saveMatch(match.recording);
   if (!isRace() && unfinishedParts(match.paper, match.recording).length > 0) offerOvertime();
   else showResult();
 }
 
+// Finished before your friend: wait, because their score could still change.
+function waitForFriend() {
+  clearInterval(match.ticker);
+  match.waiting = true;
+  match.openId = null;
+  $('match').className = 'overtime offer';
+  $('page').innerHTML = `<div class="middle">
+    <h1>Waiting for ${escapeText(match.ghost.name)}</h1>
+    <p id="wait-status" class="intro" role="status"></p>
+    <button type="button" id="stop-waiting" class="link">Don’t wait</button>
+  </div>`;
+}
+
 // Mark the match and start the replay.
-function showResult() {
+function showResult(wait = true) {
   const { paper, recording, ghost } = match;
+  const friend = ghost && ghost.friend;
+  if (friend && wait && !friend.finished && !live.room.isLost()) return waitForFriend();
   clearInterval(match.ticker);
   saveMatch(recording); // again, now that it includes overtime
   match = null;
@@ -437,8 +589,8 @@ function resultHtml(players) {
 // The line under the title. If the scores were level, it says what decided it.
 function sentence([you, ghost], score) {
   const { mode } = you.paper;
-  let tieBreak = '';
-  if (ghost && score(you) === score(ghost)) {
+  let tieBreak = ghost && ghost.friend && !ghost.friend.finished ? `${escapeText(ghost.name)} didn’t finish, so this is their score so far. ` : '';
+  if (ghost && score(you) === score(ghost) && tieBreak === '') {
     const won = winner(you.result, ghost.result, mode);
     const name = won === 'first' ? 'you' : escapeText(ghost.name);
     const fewer = mode === 'race' && you.result.wrong !== ghost.result.wrong;
@@ -481,7 +633,7 @@ function overtimeText(part, extra) {
 // browser, so no server sees it.
 async function copyLink() {
   const name = $('name').value.trim();
-  try { localStorage.setItem(NAME, name); } catch { /* the name is just not remembered */ }
+  saveName(name);
   // Inside a preview frame the address is no use to anyone else, so copy only
   // the recording. It can be pasted in the same way.
   const address = window.top === window ? location.href.split('#')[0] : '';
@@ -503,8 +655,23 @@ $('setup').addEventListener('input', updateSetup);
 $('setup').addEventListener('submit', (event) => {
   event.preventDefault(); // stop the browser reloading the page
   updateSetup();
-  if (!$('start').disabled) startMatch();
+  if ($('start').disabled) return;
+  if (setup.against === 'live') openRoom();
+  else startMatch();
 });
+$('lobby').addEventListener('click', (event) => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  if (button.id === 'leave') goHome();
+  if (button.id === 'start-live') live.room.start();
+  if (button.id === 'ghost-instead') {
+    choose('against', lastMatch(setup.mode) ? 'ghost' : 'solo');
+    $('ghost-link').value = '';
+    updateSetup();
+    startMatch();
+  }
+});
+window.addEventListener('pagehide', leaveRoom); // closing the tab tells your friend
 $('new-code').addEventListener('click', () => {
   $('code').value = newCode();
   updateSetup();
@@ -518,6 +685,7 @@ $('match').addEventListener('click', (event) => {
   if (button.id === 'skip') skip();
   if (button.id === 'start-overtime') startOvertime();
   if (button.id === 'skip-overtime') showResult();
+  if (button.id === 'stop-waiting') showResult(false);
   if (button.id === 'back') {
     saveAnswer();
     openPart(null);
@@ -552,6 +720,7 @@ $('result').addEventListener('click', (event) => {
   if (!button) return;
   if (button.id === 'go-home') goHome();
   if (button.id === 'again') { // the same game with a new paper
+    leaveRoom();
     choose('against', 'solo');
     $('code').value = newCode();
     updateSetup();
@@ -559,7 +728,7 @@ $('result').addEventListener('click', (event) => {
   }
   if (button.id === 'challenge') {
     $('share').hidden = false;
-    try { $('name').value = localStorage.getItem(NAME) || ''; } catch { /* no saved name */ }
+    $('name').value = loadName();
     $('name').focus();
   }
 });
@@ -574,12 +743,13 @@ $('result').addEventListener('submit', (event) => {
 function openLink() {
   if (location.hash.length < 2 || match) return;
   $('ghost-link').value = location.hash;
-  choose('against', 'friend');
+  choose('against', 'ghost');
   updateSetup();
   showScreen('home');
 }
 
 $('code').value = newCode();
+$('my-name').value = loadName();
 updateSetup();
 openLink();
 window.addEventListener('hashchange', openLink);

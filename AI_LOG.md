@@ -66,3 +66,23 @@ AI tool: Claude, used through Claude Code.
 ### Other people's work
 - Font: Inter, under the SIL Open Font License, for devices without Apple's own font. It
   replaced Barlow Condensed.
+
+## Stage 4: live rooms (29 December 2026)
+
+### Me
+- The idea of live rooms with a 4-letter code, and offering ghost mode if live fails.
+- Arranged for a friend to set up the Supabase project.
+- Wrote the commit message (picked from the AI's suggestion).
+
+### AI
+- Wrote live rooms in `js/live.js`, the lobby screens and `js/settings.js`. It connects to
+  Supabase Realtime directly, using its published message format, with no library.
+- Decided the details: only the host starts, each player sends their whole recording so a lost
+  message never matters, and a friend is treated as a ghost that keeps updating.
+- Merged "My ghost" and "Friend" on the home screen into one "Ghost" choice.
+- Wrote the instructions for the friend who is setting up Supabase.
+- Wrote 11 more tests (85 in total). Played live matches between two scripted browsers through a
+  pretend Supabase server. Not yet tested with a real Supabase project.
+
+### Other people's work
+- A friend is setting up the Supabase project.

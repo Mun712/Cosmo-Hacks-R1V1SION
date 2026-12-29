@@ -60,7 +60,7 @@ function replayHtml(players) {
       <p class="lane-head"><span>${escapeText(name)}</span><b data-score>0</b></p>
       ${laneHtml(matchBlocks(paper, recording), limit)}
       ${choices && choices.route.marks > 0 ? `<div class="reveal">
-        <p class="lane-head small"><span>Best route</span><b>${choices.route.marks}</b></p>
+        <p class="lane-head small"><span>Best route${choices.unfinished > 0 ? ' so far' : ''}</span><b>${choices.route.marks}</b></p>
         ${laneHtml(routeBlocks(paper, choices), limit, 'thin')}</div>` : ''}
     </div>`).join('');
 
