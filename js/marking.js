@@ -38,6 +38,13 @@ function isRight(answer, typed) {
   return Math.abs(n - target) <= unit / 2 + 1e-9;
 }
 
+// Is there an answer the marker can read? Something like "3√2" does not count,
+// so the player can see that it still needs fixing.
+function isAnswered(part, typed) {
+  if (typed === undefined || typed === '') return false;
+  return part.answer.type === 'choice' || readNumber(typed) !== null;
+}
+
 // Every part of every question in one flat list.
 function allParts(paper) {
   return paper.questions.flatMap((question) => question.parts);
@@ -52,8 +59,11 @@ function finalAnswers(recording) {
   return answers;
 }
 
+// What a right answer adds to the score: its marks, or 1 in a knowledge race.
+const worth = (paper, part) => (paper.mode === 'race' ? 1 : part.marks);
+
 // Play the answers back in order and note each time the score changes.
-// Returns a list such as [{ t: 12.4, score: 1 }, { t: 60.1, score: 4 }].
+// Returns [{ t: 12.4, part: '1', score: 1 }, { t: 60.1, part: '4', score: 4 }].
 function scoreOverTime(paper, recording) {
   const parts = Object.fromEntries(allParts(paper).map((part) => [part.id, part]));
   const earned = {};
@@ -64,10 +74,10 @@ function scoreOverTime(paper, recording) {
     if (event.type !== 'answer') continue;
     const part = parts[event.part];
     const before = earned[part.id] || 0;
-    earned[part.id] = isRight(part.answer, event.value) ? part.marks : 0;
+    earned[part.id] = isRight(part.answer, event.value) ? worth(paper, part) : 0;
     if (earned[part.id] !== before) {
       score += earned[part.id] - before;
-      changes.push({ t: event.t, score });
+      changes.push({ t: event.t, part: part.id, score });
     }
   }
   return changes;

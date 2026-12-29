@@ -27,3 +27,20 @@ AI tool: Claude, used through Claude Code.
 ### Other people's work
 - Fonts: Barlow Condensed and STIX Two Math, both under the SIL Open Font License
   (licence files are in `fonts/`).
+
+## Stage 2: overtime, best route and replay (29 December 2026)
+
+### Me
+- The design of overtime, the best route, the choice gap, the replay and the closing sentence.
+- Wrote the commit message for Stage 1 (picked from the AI's suggestion).
+- Chose to start Stage 2 before answering the AI's practice judge questions.
+- Wrote the commit message for Stage 2 (picked from the AI's suggestion).
+
+### AI
+- Wrote all the code, including the best-route function in `js/route.js`.
+- Decided the details: overtime covers only parts left blank, wrong answers are not
+  revealed until the result, the replay hides what has not happened yet, and block
+  shades were calculated so that the numbers on them can be read.
+- Wrote 9 more tests (66 in total). One compares the best route with trying every
+  combination of parts on 200 random papers.
+- Played the new screens in a scripted browser at laptop and phone sizes.

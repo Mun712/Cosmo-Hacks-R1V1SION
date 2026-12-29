@@ -8,12 +8,6 @@ let match = null; // the match being played, or null
 
 // ==================== Small helpers ====================
 
-// 65.2 seconds becomes "1:05".
-function clockText(seconds) {
-  const whole = Math.floor(seconds);
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
-}
-
 const marksText = (n) => `[${n} mark${n === 1 ? '' : 's'}]`;
 
 // Typed text must never be treated as HTML.
@@ -49,10 +43,13 @@ function startMatch(mode) {
     openId: null,
     ticker: setInterval(tick, 200),
     warned: false,
+    overtime: null, // filled in when overtime starts
   };
+  match.recording.date = new Date().toISOString();
 
   $('match-name').textContent = `${mode === 'race' ? 'Knowledge race' : 'Exam technique'} · ${code}`;
   $('strip').hidden = mode === 'race';
+  $('match').classList.remove('overtime');
   $('announce').textContent = '';
   resetHandIn();
   showScreen('match');
@@ -68,6 +65,10 @@ function now() {
 }
 
 function tick() {
+  if (match.overtime) {
+    $('clock').textContent = clockText(match.overtime.before + overtimeSeconds());
+    return;
+  }
   const left = MATCH_SECONDS - now();
   $('clock').textContent = clockText(Math.ceil(left));
   $('time-left').style.width = `${(left / MATCH_SECONDS) * 100}%`;
@@ -112,24 +113,29 @@ function stick() {
   if (part.answer.type !== 'choice' && typed !== '' && readNumber(typed) === null) {
     return warn('Type one number, such as 3, −0.5 or 7/2.');
   }
-  if (typed === '') {
-    return warn(isRace() ? 'Answer first, or press Pass.' : 'Answer first, or skip it for now.');
-  }
+  if (typed === '') return warn(`Answer first, or press “${skipLabel()}”.`);
 
+  if (match.overtime) return finishOvertimePart(typed);
   saveAnswer();
   if (isRace()) return nextInRace();
 
   const answers = finalAnswers(match.recording);
-  const next = questionOf(match.openId).parts.find((p) => !isAnswered(p, answers));
+  const next = questionOf(match.openId).parts.find((p) => !isAnswered(p, answers[p.id]));
   openPart(next ? next.id : null);
 }
 
 // "Skip": leave this question. Anything typed is still saved, except in a
 // race, where passing means you gave no answer.
 function skip() {
+  if (match.overtime) return finishOvertimePart('');
   if (isRace()) return nextInRace();
   saveAnswer();
   openPart(null);
+}
+
+function skipLabel() {
+  if (match.overtime) return 'I can’t do this one';
+  return isRace() ? 'Pass' : 'Skip for now';
 }
 
 function nextInRace() {
@@ -144,17 +150,67 @@ function warn(message) {
   if ($('box')) $('box').focus();
 }
 
-// Has this part got an answer the marker can read? Something like "3√2" gets
-// no tick, so the player can see it still needs fixing.
-function isAnswered(part, answers) {
-  const typed = answers[part.id] || '';
-  return typed !== '' && (part.answer.type === 'choice' || readNumber(typed) !== null);
+// ==================== Overtime ====================
+
+// Explain overtime. The player can skip it, but then the best route is limited
+// to the questions they finished in time.
+function offerOvertime() {
+  const left = unfinishedParts(match.paper, match.recording);
+  match.overtime = { queue: left.map((part) => part.id), place: 0, startedAt: 0, before: 0 };
+  match.openId = null;
+  $('strip').hidden = true;
+  $('match').classList.remove('last-30');
+  $('match').classList.add('overtime');
+  $('match-name').textContent = `Overtime · ${match.paper.code}`;
+  $('clock').textContent = '0:00';
+  $('hand-in').hidden = true;
+  $('page').innerHTML = `
+    <h2>${match.recording.endedAt < match.recording.limit ? 'Handed in' : 'Time’s up'}</h2>
+    <p class="lead">Your answers are locked in. You have ${left.length} unfinished part${left.length === 1 ? '' : 's'}.</p>
+    <p class="lead">In overtime you finish them with a stopwatch running. These marks don’t count. They show how long each one really takes you, which is how your best route is worked out.</p>
+    <div class="actions">
+      <button type="button" id="start-overtime">Start overtime</button>
+      <button type="button" id="skip-overtime" class="plain">Go to my result</button>
+    </div>`;
+  window.scrollTo(0, 0);
+}
+
+function startOvertime() {
+  $('hand-in').hidden = false;
+  match.ticker = setInterval(tick, 200);
+  openOvertimePart();
+}
+
+// Seconds spent on the open part since it appeared in overtime.
+function overtimeSeconds() {
+  return (Date.now() - match.overtime.startedAt) / 1000;
+}
+
+// Open the next unfinished part. The stopwatch carries on from the time already
+// spent on that part during the match.
+function openOvertimePart() {
+  const { queue, place } = match.overtime;
+  match.openId = queue[place];
+  match.overtime.before = secondsPerPart(match.recording)[match.openId] || 0;
+  match.overtime.startedAt = Date.now();
+  $('match-name').textContent = `Overtime ${place + 1} of ${queue.length} · your time on this one`;
+  resetHandIn();
+  drawPage();
+  tick();
+  window.scrollTo(0, 0);
+}
+
+function finishOvertimePart(value) {
+  recordOvertime(match.recording, match.openId, overtimeSeconds(), value);
+  match.overtime.place += 1;
+  if (match.overtime.place < match.overtime.queue.length) openOvertimePart();
+  else showResult();
 }
 
 // ==================== Drawing the match ====================
 
 function drawPage() {
-  if (!isRace()) drawStrip();
+  if (!isRace() && !match.overtime) drawStrip();
   $('page').innerHTML = match.openId === null ? listHtml() : questionHtml();
   // Put the cursor in the box, except on phones, where the keyboard would
   // pop up and cover the question.
@@ -165,7 +221,7 @@ function drawPage() {
 function drawStrip() {
   const answers = finalAnswers(match.recording);
   $('strip').innerHTML = match.paper.questions.map((q) => {
-    const done = q.parts.filter((part) => isAnswered(part, answers)).length;
+    const done = q.parts.filter((part) => isAnswered(part, answers[part.id])).length;
     const open = q.parts.some((part) => part.id === match.openId);
     const state = done === 0 ? '' : done === q.parts.length ? '✓' : `${done}/${q.parts.length}`;
     return `<button type="button" data-question="${q.number}" class="${open ? 'open' : ''} ${done === q.parts.length ? 'done' : ''}"
@@ -178,7 +234,7 @@ function drawStrip() {
 function listHtml() {
   const answers = finalAnswers(match.recording);
   const rows = match.paper.questions.map((q) => {
-    const done = q.parts.filter((part) => isAnswered(part, answers)).length;
+    const done = q.parts.filter((part) => isAnswered(part, answers[part.id])).length;
     const state = done === 0 ? '' : done === q.parts.length ? 'Answered' : `${done} of ${q.parts.length} parts answered`;
     return `<li><button type="button" data-question="${q.number}">
       <b>${q.number}</b><span>${q.topic}</span><em>${state}</em><strong>${marksText(q.marks)}</strong></button></li>`;
@@ -192,7 +248,7 @@ function questionHtml() {
   const part = findPart(match.openId);
   const saved = finalAnswers(match.recording)[part.id] || '';
 
-  const tabs = question.parts.length === 1 ? '' : `<div class="parts">${question.parts.map((p) => `
+  const tabs = question.parts.length === 1 || match.overtime ? '' : `<div class="parts">${question.parts.map((p) => `
     <button type="button" data-part="${p.id}" ${p === part ? 'aria-current="true"' : ''}>(${p.letter}) ${marksText(p.marks)}</button>`).join('')}</div>`;
 
   return `<article class="question">
@@ -204,8 +260,8 @@ function questionHtml() {
       <form id="answer">
         ${part.answer.type === 'choice' ? choiceHtml(part, saved) : boxHtml(part, saved)}
         <div class="actions">
-          <button type="submit">${isRace() ? 'Submit answer' : 'Stick: save answer'}</button>
-          <button type="button" id="skip" class="plain">${isRace() ? 'Pass' : 'Skip for now'}</button>
+          <button type="submit">${match.overtime ? 'Save answer' : isRace() ? 'Submit answer' : 'Stick: save answer'}</button>
+          <button type="button" id="skip" class="plain">${skipLabel()}</button>
         </div>
       </form>
     </div>
@@ -234,29 +290,40 @@ function boxHtml(part, saved) {
 
 // ==================== Finishing ====================
 
-// The first press asks and the second press hands in.
+// The first press asks and the second press hands in, or stops overtime.
 function handIn() {
-  if ($('hand-in').classList.contains('sure')) return finishMatch();
+  if ($('hand-in').classList.contains('sure')) return match.overtime ? showResult() : finishMatch();
   $('hand-in').classList.add('sure');
-  $('hand-in').textContent = 'Sure? Hand in';
+  $('hand-in').textContent = match.overtime ? 'Sure? Stop' : 'Sure? Hand in';
 }
 
 function resetHandIn() {
   $('hand-in').classList.remove('sure');
-  $('hand-in').textContent = 'Hand in early';
+  $('hand-in').textContent = match.overtime ? 'Stop overtime' : 'Hand in early';
 }
 
-// Stop the clock, save, mark and show the result. Whatever is typed when the
-// time runs out still counts.
+// Stop the clock and save. Whatever is typed when the time runs out still
+// counts. Nothing is marked on screen yet, because overtime comes first.
 function finishMatch(keepTyped = true) {
   clearInterval(match.ticker);
   if (keepTyped) saveAnswer();
   endRecording(match.recording, now());
   storeRecording(match.recording);
-  $('result').innerHTML = resultHtml(match.paper, match.recording);
+  if (!isRace() && unfinishedParts(match.paper, match.recording).length > 0) offerOvertime();
+  else showResult();
+}
+
+// Mark the match and start the replay.
+function showResult() {
+  const { paper, recording } = match;
+  clearInterval(match.ticker);
+  storeRecording(recording); // again, now that it includes overtime
   match = null;
+  $('hand-in').hidden = false;
+  $('result').innerHTML = resultHtml(paper, recording);
   showScreen('result');
   $('result').querySelector('h1').focus();
+  startReplay($('result'), paper, recording);
 }
 
 // Keep recordings in this browser only. Private windows may refuse to save,
@@ -264,8 +331,8 @@ function finishMatch(keepTyped = true) {
 function storeRecording(recording) {
   try {
     const all = JSON.parse(localStorage.getItem(STORE) || '[]');
-    all.push({ ...recording, date: new Date().toISOString() });
-    localStorage.setItem(STORE, JSON.stringify(all));
+    const others = all.filter((old) => old.date !== recording.date);
+    localStorage.setItem(STORE, JSON.stringify([...others, recording]));
   } catch (error) {
     console.warn('This match could not be saved.', error);
   }
@@ -278,36 +345,53 @@ function resultHtml(paper, recording) {
   const race = paper.mode === 'race';
   const byId = Object.fromEntries(result.parts.map((part) => [part.id, part]));
   const shown = result.parts.filter((part) => !race || part.opened);
-
   const wasted = shown.filter((part) => part.earned === 0).reduce((sum, part) => sum + part.seconds, 0);
-  const blankMarks = result.outOf - paper.questions.flatMap((q) => q.parts)
-    .filter((part) => byId[part.id].answered).reduce((sum, part) => sum + part.marks, 0);
+  const choices = race ? null : judgeChoices(paper, recording);
 
+  const score = race ? result.correct : result.total;
+  const unit = race ? 'correct' : `out of ${result.outOf} marks`;
   const ended = recording.endedAt >= recording.limit ? 'Time’s up' : `Handed in after ${clockText(recording.endedAt)}`;
   const facts = race
     ? [[result.wrong, 'wrong'], [shown.length - result.correct - result.wrong, 'not answered'], [clockText(wasted), 'spent on questions that scored nothing']]
-    : [[clockText(wasted), 'spent on questions that scored nothing'], [clockText(result.choosing), 'spent choosing'], [blankMarks, 'marks left blank']];
+    : [[choices.route.marks, 'best route'], [choices.gap, 'choice gap'], [clockText(wasted), 'spent on questions that scored nothing'], [clockText(result.choosing), 'spent choosing']];
 
   const questions = paper.questions.filter((q) => q.parts.some((part) => shown.includes(byId[part.id])));
 
+  // Everything with the class "reveal" stays hidden until the replay ends.
   return `
     <header class="score">
       <p>${ended} · ${race ? 'Knowledge race' : 'Exam technique'} · ${recording.code}</p>
-      <h1 tabindex="-1">${race ? `${result.correct} <span>correct</span>` : `${result.total} <span>out of ${result.outOf} marks</span>`}</h1>
-      <dl>${facts.map(([number, label]) => `<div><dt>${label}</dt><dd>${number}</dd></div>`).join('')}</dl>
+      <h1 tabindex="-1" aria-label="${score} ${unit}"><b data-score>0</b><span>${unit}</span></h1>
+      ${replayHtml(paper, recording)}
+      <div class="reveal">
+        ${race ? '' : routeHtml(paper, recording, choices)}
+        <dl>${facts.map(([number, label]) => `<div><dt>${label}</dt><dd>${number}</dd></div>`).join('')}</dl>
+      </div>
       <div class="actions">
         <button type="button" data-again="${paper.mode}">Play a new paper</button>
         <button type="button" id="go-home" class="plain">Home</button>
       </div>
     </header>
-    <section class="marked">
+    <section class="marked reveal">
       <h2>Your marked paper</h2>
-      ${questions.map((q) => markedHtml(q, byId)).join('')}
+      ${questions.map((q) => markedHtml(q, byId, recording)).join('')}
     </section>`;
 }
 
+// The best route lane and the sentence that sums up the match.
+function routeHtml(paper, recording, choices) {
+  const { route, unfinished } = choices;
+  const note = unfinished === 0 ? '' : `<p>${unfinished} part${unfinished === 1 ? ' was' : 's were'} never finished, so your real best route could be higher.</p>`;
+  return `<div class="best">
+    <h2>Your best route: ${route.marks} marks in ${clockText(route.seconds)}</h2>
+    ${laneHtml(routeBlocks(paper, choices), recording.limit)}
+    <p class="verdict">${verdict(paper, choices)}</p>
+    ${note}
+  </div>`;
+}
+
 // One question on the marked paper, with a mark scheme for each part.
-function markedHtml(question, byId) {
+function markedHtml(question, byId, recording) {
   const parts = question.parts.map((part) => {
     const mine = byId[part.id];
     let answer = 'left blank';
@@ -317,7 +401,7 @@ function markedHtml(question, byId) {
     return `<div class="part">
       <p>${part.letter ? `<b>(${part.letter})</b> ` : ''}${part.text}</p>
       <p class="pen ${mine.right ? 'right' : ''}">${mine.right ? '✓' : mine.answered ? '✗' : '–'} ${mine.earned}/${part.marks}</p>
-      <p class="answers">You: <b>${answer}</b>${mine.right ? '' : ` &nbsp; Answer: <b>${part.answer.show}</b>`} &nbsp; Time: <b>${clockText(mine.seconds)}</b></p>
+      <p class="answers">You: <b>${answer}</b>${mine.right ? '' : ` &nbsp; Answer: <b>${part.answer.show}</b>`} &nbsp; Time: <b>${clockText(mine.seconds)}</b>${overtimeText(part, recording.overtime[part.id])}</p>
       <details><summary>Mark scheme</summary>
         <ol>${part.scheme.map(([mark, line]) => `<li><b>${mark}</b><span>${line}</span></li>`).join('')}</ol>
       </details>
@@ -325,6 +409,13 @@ function markedHtml(question, byId) {
   }).join('');
   return `<article class="question"><h3 aria-label="Question ${question.number}">${question.number}</h3>
     <div>${question.stem ? `<p>${question.stem}</p>` : ''}${parts}</div></article>`;
+}
+
+// What happened to this part in overtime, if anything.
+function overtimeText(part, extra) {
+  if (!extra) return '';
+  const outcome = extra.value === '' ? 'not done' : isRight(part.answer, extra.value) ? '✓ right' : '✗ wrong';
+  return ` &nbsp; Overtime: <b>${outcome} after ${clockText(extra.seconds)} more</b>`;
 }
 
 // ==================== Buttons ====================
@@ -348,6 +439,8 @@ $('match').addEventListener('click', (event) => {
 
   if (button.id === 'hand-in') handIn();
   if (button.id === 'skip') skip();
+  if (button.id === 'start-overtime') startOvertime();
+  if (button.id === 'skip-overtime') showResult();
 
   if (button.dataset.key) { // our own − and / keys
     const box = $('box');
@@ -362,7 +455,7 @@ $('match').addEventListener('click', (event) => {
     saveAnswer();
     const answers = finalAnswers(match.recording);
     const { parts } = match.paper.questions[button.dataset.question - 1];
-    openPart((parts.find((part) => !isAnswered(part, answers)) || parts[0]).id);
+    openPart((parts.find((part) => !isAnswered(part, answers[part.id])) || parts[0]).id);
   }
 });
 
@@ -374,9 +467,12 @@ $('match').addEventListener('submit', (event) => {
 $('result').addEventListener('click', (event) => {
   const button = event.target.closest('button');
   if (!button) return;
-  dealCode();
-  if (button.dataset.again) startMatch(button.dataset.again);
+  if (button.dataset.again) {
+    dealCode();
+    startMatch(button.dataset.again);
+  }
   if (button.id === 'go-home') {
+    dealCode();
     showScreen('home');
     $('home').querySelector('h1').focus();
   }

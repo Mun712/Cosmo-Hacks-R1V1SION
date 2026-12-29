@@ -79,6 +79,8 @@ math { font-family: 'STIX Two Math', 'Cambria Math', math, serif; }
 
 #page { max-width: 980px; margin: auto; padding: 28px var(--gutter) 64px; }
 #page > h2 { font-size: 36px; margin-bottom: 12px; }
+.lead { max-width: 34em; margin-bottom: 16px; font-size: 21px; }
+.overtime .time-bar { visibility: hidden; }
 .list { list-style: none; border-top: 2px solid var(--ink); }
 .list button { display: grid; grid-template-columns: 2em 1fr auto auto; gap: 4px 16px; align-items: baseline; width: 100%; padding: 12px 4px; border: 0; border-bottom: 1px solid var(--ink); background: none; color: var(--ink); text-align: left; font-size: 21px; }
 .list b { font-weight: 800; }
@@ -111,13 +113,54 @@ math { font-family: 'STIX Two Math', 'Cambria Math', math, serif; }
 
 /* ---------- Result ---------- */
 .score { background: var(--ink); color: var(--grey); padding: clamp(24px, 4vw, 48px) var(--gutter); }
-.score h1 { font-size: clamp(110px, 24vw, 240px); line-height: 0.85; margin: 12px 0 20px; font-variant-numeric: tabular-nums; }
-.score h1 span { font-size: 0.24em; letter-spacing: 0; }
-.score dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 28px; border-top: 2px solid var(--grey); padding-top: 14px; }
+.score h1 { font-size: clamp(110px, 18vw, 200px); line-height: 0.85; margin: 12px 0 24px; font-variant-numeric: tabular-nums; }
+.score h1 b { font-weight: 800; }
+.score h1 span { margin-left: 0.4em; font-size: 0.24em; }
+.score dl { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 16px; margin: 28px 0; border-top: 2px solid var(--grey); padding-top: 14px; }
 .score dl div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
 .score dd { font-size: 44px; font-weight: 800; line-height: 1; }
 .score .actions button:not(.plain) { background: var(--grey); color: var(--ink); border-color: var(--grey); }
 .score :focus-visible { outline-color: var(--grey); box-shadow: none; }
+
+/* ---------- The replay ---------- */
+#result:not(.done) .reveal { visibility: hidden; }
+.replay h2, .best h2 { margin-bottom: 10px; font-size: 26px; }
+.lane { position: relative; height: 84px; background: #25232f; }
+.block { position: absolute; inset-block: 0; display: grid; align-content: center; justify-items: center; overflow: hidden; border: 1px solid var(--ink); background: var(--shade); color: var(--text); line-height: 1; container-type: inline-size; }
+.block b { font-size: 26px; font-weight: 800; }
+.block span { font-size: 18px; }
+.block span:empty { display: none; }
+
+/* Nine shades from amaranth to grey. The number on each block is what tells
+   you the question, because shades this close are hard to tell apart. */
+.q1 { --shade: #840032; --text: var(--grey); }
+.q2 { --shade: #9b173c; --text: var(--grey); }
+.q3 { --shade: #ad2d4f; --text: var(--grey); }
+.q4 { --shade: #cb5672; --text: var(--ink); }
+.q5 { --shade: #d37185; --text: var(--ink); }
+.q6 { --shade: #db8a96; --text: var(--ink); }
+.q7 { --shade: #e3a4ab; --text: var(--ink); }
+.q8 { --shade: #e6bfc2; --text: var(--ink); }
+.q9 { --shade: #e5dada; --text: var(--ink); }
+
+/* No marks: hollow with stripes, so it does not depend on colour. */
+.wasted { border: 2px solid var(--grey); background: repeating-linear-gradient(135deg, var(--ink) 0 6px, #6d6470 6px 9px); }
+.wasted b { padding: 2px 4px; background: var(--ink); color: var(--grey); }
+
+.playhead { position: absolute; inset-block: -8px; left: 0; width: 4px; margin-left: -2px; background: #fff; box-shadow: 0 0 0 2px var(--ink); }
+.cover { position: absolute; inset: 0; background: #25232f; }
+.best .playhead, .best .cover { display: none; }
+.axis { position: relative; height: 26px; margin-top: 10px; font-size: 16px; }
+.axis span { position: absolute; transform: translateX(-50%); }
+.axis span:first-child { transform: none; }
+.axis span:last-child { transform: translateX(-100%); }
+.caption { font-size: 22px; font-variant-numeric: tabular-nums; }
+.controls { display: flex; align-items: center; gap: 12px; margin: 10px 0; }
+#play { min-width: 116px; background: var(--grey); color: var(--ink); border-color: var(--grey); }
+#scrub { flex: 1; height: 48px; accent-color: var(--grey); cursor: pointer; }
+.legend i { display: inline-block; width: 30px; height: 18px; vertical-align: -3px; margin-right: 4px; }
+.best { margin-top: 32px; }
+.verdict { margin-top: 18px; font-size: clamp(26px, 3.4vw, 42px); font-weight: 800; line-height: 1.1; text-wrap: balance; }
 
 .marked { max-width: 980px; margin: auto; padding: 36px var(--gutter) 72px; }
 .marked > h2 { font-size: 40px; margin-bottom: 16px; }
@@ -142,7 +185,7 @@ details li span { overflow-x: auto; }
   .list button:hover { background: var(--ink); color: var(--grey); }
   .parts button:hover, .key:hover { background: var(--amaranth); border-color: var(--amaranth); color: var(--grey); }
   .options label:not(:has(:checked)):hover::after { border-color: #bda8ae; }
-  .score .actions button:hover { background: var(--amaranth); border-color: var(--amaranth); color: var(--grey); }
+  .score .actions button:hover, #play:hover { background: var(--amaranth); border-color: var(--amaranth); color: var(--grey); }
 }
 
 /* ---------- Phones ---------- */
@@ -159,7 +202,17 @@ details li span { overflow-x: auto; }
   .part p:first-child { grid-column: 1 / -1; }
   .part .answers { grid-area: 2 / 1; }
   .part .pen { grid-area: 2 / 2; }
-  .score dl { gap: 10px; }
+  .score dl { grid-auto-flow: row; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .lane { height: 72px; }
+  .block b { font-size: 20px; }
+  .block span { font-size: 16px; }
+  .controls { flex-wrap: wrap; }
+  #scrub { order: 3; flex-basis: 100%; }
   .score dd { font-size: 36px; }
   .score dt { font-size: 16px; line-height: 1.2; }
 }
+
+/* ---------- Replay blocks too narrow for their labels ---------- */
+@container (max-width: 24px) { .block b { font-size: 16px; } }
+@container (max-width: 17px) { .block span { display: none; } }
+@container (max-width: 10px) { .block b { display: none; } }

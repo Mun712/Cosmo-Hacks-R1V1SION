@@ -78,3 +78,9 @@ const tidy = (n) => Math.round(n * 1e6) / 1e6;
 
 // Round to 3 significant figures.
 const round3 = (n) => Number(n.toPrecision(3));
+
+// 65.2 seconds becomes "1:05".
+function clockText(seconds) {
+  const whole = Math.floor(seconds);
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+}

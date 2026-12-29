@@ -5,6 +5,9 @@
 //   { t: 4.2,  type: 'open',   part: '3' }               opened question 3
 //   { t: 31.7, type: 'answer', part: '3', value: '12' }  saved an answer
 // The replay and ghost mode can be rebuilt from this list alone.
+//
+// Overtime is kept apart, because it never changes the score:
+//   overtime: { '7': { seconds: 48.3, value: '1.19' } }
 
 function newRecording(mode, code, limit) {
   return {
@@ -14,6 +17,7 @@ function newRecording(mode, code, limit) {
     limit,
     endedAt: null,
     events: [{ t: 0, type: 'open', part: null }],
+    overtime: {},
   };
 }
 
@@ -30,15 +34,29 @@ function endRecording(recording, t) {
   recording.endedAt = Math.min(t, recording.limit);
 }
 
-// Seconds spent on each part. Time with no question open is "choosing".
+// Every stay on a question, in order: [{ part: '3', from: 4.2, to: 31.7 }].
 // Each "open" event lasts until the next one, or until the match ends.
+function visits(recording) {
+  const opens = recording.events.filter((event) => event.type === 'open');
+  return opens.map((event, i) => ({
+    part: event.part,
+    from: event.t,
+    to: i + 1 < opens.length ? opens[i + 1].t : recording.endedAt,
+  }));
+}
+
+// Seconds spent on each part. Time with no question open is "choosing".
 function secondsPerPart(recording) {
   const totals = {};
-  const opens = recording.events.filter((event) => event.type === 'open');
-  opens.forEach((event, i) => {
-    const until = i + 1 < opens.length ? opens[i + 1].t : recording.endedAt;
-    const name = event.part === null ? 'choosing' : event.part;
-    totals[name] = (totals[name] || 0) + (until - event.t);
-  });
+  for (const { part, from, to } of visits(recording)) {
+    const name = part === null ? 'choosing' : part;
+    totals[name] = (totals[name] || 0) + (to - from);
+  }
   return totals;
+}
+
+// Note how long an unfinished part took in overtime, and the answer given.
+// An empty answer means the player said they could not do it.
+function recordOvertime(recording, part, seconds, value) {
+  recording.overtime[part] = { seconds, value };
 }
