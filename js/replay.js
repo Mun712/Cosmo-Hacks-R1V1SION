@@ -40,41 +40,51 @@ function scoreAt(changes, t) {
 
 // A lane is 100% wide for the whole time limit. The shade depends on the
 // question number, and stripes mean the time earned nothing.
-function laneHtml(blocks, limit) {
+function laneHtml(blocks, limit, extra = '') {
   const percent = (seconds) => `${(seconds / limit) * 100}%`;
-  return `<div class="lane">${blocks.map((block) => {
+  return `<div class="lane ${extra}">${blocks.map((block) => {
     const shade = (parseInt(block.part, 10) - 1) % 9 + 1;
     const gain = block.gain === 0 ? '' : block.gain > 0 ? `+${block.gain}` : `−${-block.gain}`;
     const outcome = block.earned ? '' : ', earned nothing';
     return `<div class="block q${shade} ${block.earned ? '' : 'wasted'}" style="left:${percent(block.from)};width:${percent(block.to - block.from)}"
       title="Question ${block.part}: ${clockText(block.to - block.from)}${outcome}"><b>${block.part}</b><span>${gain}</span></div>`;
-  }).join('')}<div class="cover"></div><div class="playhead"></div></div>`;
+  }).join('')}<div class="cover"></div></div>`;
 }
 
-function replayHtml(paper, recording) {
-  const minutes = [0, 1, 2, 3, 4, 5].map((m) => `<span style="left:${(m * 60 / recording.limit) * 100}%">${m}:00</span>`).join('');
-  return `<div class="replay">
-    <h2>What you did</h2>
-    ${laneHtml(matchBlocks(paper, recording), recording.limit)}
-    <div class="axis" aria-hidden="true">${minutes}</div>
-    <p class="caption"></p>
+// The replay: one lane for each player, sharing one playhead and one clock.
+// players is a list of { name, paper, recording, choices }. The first is you.
+function replayHtml(players) {
+  const { limit } = players[0].recording;
+  const lanes = players.map(({ name, paper, recording, choices }) => `
+    <div class="player">
+      <p class="lane-head"><span>${escapeText(name)}</span><b data-score>0</b></p>
+      ${laneHtml(matchBlocks(paper, recording), limit)}
+      ${choices && choices.route.marks > 0 ? `<div class="reveal">
+        <p class="lane-head small"><span>Best route</span><b>${choices.route.marks}</b></p>
+        ${laneHtml(routeBlocks(paper, choices), limit, 'thin')}</div>` : ''}
+    </div>`).join('');
+
+  return `<section class="replay" aria-label="Replay">
+    ${lanes}
     <div class="controls">
-      <button type="button" id="play">Pause</button>
-      <input type="range" id="scrub" min="0" max="${recording.endedAt}" step="any" value="0" aria-label="Replay time">
-      <button type="button" id="to-end" class="plain">Skip to end</button>
+      <button type="button" id="play" aria-label="Pause"></button>
+      <input type="range" id="scrub" min="0" max="${limit}" step="any" value="0" aria-label="Replay time">
+      <span id="replay-time">0:00</span>
+      <button type="button" id="to-end" class="link">Skip</button>
     </div>
-    <p class="legend"><i class="wasted"></i> Striped blocks earned no marks.${paper.mode === 'race' ? '' : ' Dark gaps are time spent choosing.'}</p>
-  </div>`;
+    <p class="legend"><i class="wasted"></i>Striped time earned no marks</p>
+  </section>`;
 }
 
 // Make the replay move. screen is the result page. When the replay first
 // reaches the end, the page gets the class "done", which shows everything else.
-function startReplay(screen, paper, recording) {
-  const changes = scoreOverTime(paper, recording);
-  const stays = visits(recording);
-  const end = recording.endedAt;
+function startReplay(screen, players) {
   const find = (selector) => screen.querySelector(selector);
   const replay = find('.replay');
+  const { limit } = players[0].recording;
+  const end = Math.max(...players.map((player) => player.recording.endedAt));
+  const changes = players.map((player) => scoreOverTime(player.paper, player.recording));
+  const scores = replay.querySelectorAll('[data-score]');
   let time = 0;
   let playing = false;
   let lastFrame = 0;
@@ -82,18 +92,16 @@ function startReplay(screen, paper, recording) {
   // Draw one moment of the match.
   function show(t) {
     time = Math.min(t, end);
-    // The cover hides everything the playhead has not reached yet.
-    find('.replay .playhead').style.left = `${(time / recording.limit) * 100}%`;
-    find('.replay .cover').style.left = `${(time / recording.limit) * 100}%`;
-    find('[data-score]').textContent = scoreAt(changes, time);
+    const across = `${(time / limit) * 100}%`;
+    // Each lane has a cover over everything that has not happened yet. Its left
+    // edge is drawn as a white line, which is the playhead.
+    replay.querySelectorAll('.lane:not(.thin) .cover').forEach((cover) => { cover.style.left = across; });
+    scores.forEach((score, i) => { score.textContent = scoreAt(changes[i], time); });
+    find('#replay-time').textContent = clockText(time);
     find('#scrub').value = time;
-
-    const stay = stays.findLast((visit) => visit.from <= time);
-    const doing = stay.part === null ? 'choosing a question' : `on question ${stay.part}`;
-    find('.caption').textContent = time >= end ? `${clockText(end)} · finished` : `${clockText(time)} · ${doing}`;
-    find('#scrub').setAttribute('aria-valuetext', find('.caption').textContent);
+    find('#scrub').setAttribute('aria-valuetext', clockText(time));
     if (time >= end) {
-      pause();
+      setPlaying(false);
       screen.classList.add('done');
     }
   }
@@ -106,25 +114,24 @@ function startReplay(screen, paper, recording) {
     if (playing) requestAnimationFrame(frame);
   }
 
+  function setPlaying(on) {
+    playing = on;
+    find('#play').classList.toggle('playing', on);
+    find('#play').setAttribute('aria-label', on ? 'Pause' : 'Play');
+  }
+
   function play() {
     if (time >= end) time = 0;
-    playing = true;
+    setPlaying(true);
     lastFrame = performance.now();
-    find('#play').textContent = 'Pause';
     requestAnimationFrame(frame);
   }
 
-  function pause() {
-    playing = false;
-    find('#play').textContent = time >= end ? 'Play again' : 'Play';
-  }
-
-  find('#play').addEventListener('click', () => (playing ? pause() : play()));
+  find('#play').addEventListener('click', () => (playing ? setPlaying(false) : play()));
   find('#to-end').addEventListener('click', () => show(end));
   find('#scrub').addEventListener('input', (event) => {
-    pause();
+    setPlaying(false);
     show(Number(event.target.value));
-    pause(); // sets the button text for the new time
   });
 
   screen.classList.remove('done');

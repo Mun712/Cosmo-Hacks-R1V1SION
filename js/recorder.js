@@ -9,11 +9,13 @@
 // Overtime is kept apart, because it never changes the score:
 //   overtime: { '7': { seconds: 48.3, value: '1.19' } }
 
-function newRecording(mode, code, limit) {
+// code and variant say which paper it was (see paper.js).
+function newRecording(mode, code, limit, variant = 0) {
   return {
     version: 1,
     mode,
     code,
+    variant,
     limit,
     endedAt: null,
     events: [{ t: 0, type: 'open', part: null }],

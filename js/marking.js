@@ -115,3 +115,19 @@ function markMatch(paper, recording) {
     choosing: seconds.choosing || 0,
   };
 }
+
+// Who won? Each result becomes a list of numbers where bigger is better, and
+// the first difference decides it.
+//   exam technique: most marks, then whoever reached that score first
+//   knowledge race: most correct, then fewest wrong, then whoever got there first
+// Returns 'first', 'second' or 'draw'.
+function winner(first, second, mode) {
+  const rank = (result) => (mode === 'race'
+    ? [result.correct, -result.wrong, -result.reachedAt]
+    : [result.total, -result.reachedAt]);
+  const [a, b] = [rank(first), rank(second)];
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return a[i] > b[i] ? 'first' : 'second';
+  }
+  return 'draw';
+}

@@ -44,3 +44,25 @@ AI tool: Claude, used through Claude Code.
 - Wrote 9 more tests (66 in total). One compares the best route with trying every
   combination of parts on 200 random papers.
 - Played the new screens in a scripted browser at laptop and phone sizes.
+
+## Redesign and Stage 3: ghost mode (29 December 2026)
+
+### Me
+- Rejected the first design and asked for a minimal, modern, Apple-style one that is easy to
+  use, based on Apple's own design guidance. Kept my three colours.
+- The idea of ghost mode: racing a recording of a friend or of your own last match.
+- Wrote the commit message (picked from the AI's suggestion).
+
+### AI
+- Read Apple's Human Interface Guidelines online and redesigned every screen: `index.html`,
+  `style.css` and the screen code in `js/app.js` and `js/replay.js` were rewritten.
+- Wrote ghost mode in `js/ghost.js`: a match is packed into a link, and every value in a
+  pasted link is checked before it is used.
+- Decided the details: racing yourself uses the same topics with new numbers, scores are
+  always worked out again from the answers, and the ghost's marks stay hidden until the end.
+- Wrote 8 more tests (74 in total) and played every screen in a scripted browser, at laptop
+  and phone sizes and with the keyboard only.
+
+### Other people's work
+- Font: Inter, under the SIL Open Font License, for devices without Apple's own font. It
+  replaced Barlow Condensed.

@@ -29,7 +29,9 @@ function row(...parts) {
   return `<mrow>${inside.join('')}</mrow>`;
 }
 
-const math = (...parts) => `<math>${row(...parts)}</math>`;
+// \u2060 is an invisible character that stops a full stop or comma after the
+// maths from slipping onto the next line on its own.
+const math = (...parts) => `<math>${row(...parts)}</math>\u2060`;
 const frac = (top, bottom) => `<mfrac>${row(top)}${row(bottom)}</mfrac>`;
 const pow = (base, power) => (power === 1 ? row(base) : `<msup>${row(base)}${row(power)}</msup>`);
 const root = (inside) => `<msqrt>${row(inside)}</msqrt>`;
@@ -83,4 +85,9 @@ const round3 = (n) => Number(n.toPrecision(3));
 function clockText(seconds) {
   const whole = Math.floor(seconds);
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+}
+
+// Typed text must never be treated as HTML.
+function escapeText(text) {
+  return text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 }

@@ -45,7 +45,7 @@ function expand(a, b, n) { // coefficients of (a + bx)^n, by repeated multiplyin
 // Plain text of some MathML, with fractions shown as {top bottom}.
 const plain = (html) => html
   .replace(/<mfrac>/g, '{').replace(/<\/mfrac>/g, '}').replace(/<\/mtr>/g, ';')
-  .replace(/<[^>]+>/g, '');
+  .replace(/<[^>]+>|\u2060/g, '');
 
 // ---- One independent answer for each part ----
 const CHECKS = {
@@ -215,7 +215,7 @@ test('typing the answer printed in the mark scheme earns the marks', () => {
     for (let seed = 1; seed <= GOES; seed++) {
       for (const { answer } of template.make(makeRandom(seed * 31337)).parts) {
         if (answer.type === 'choice') continue;
-        const typed = answer.show.replace(/<mfrac><mrow>(.*?)<\/mrow><mrow>(.*?)<\/mrow><\/mfrac>/, '$1/$2').replace(/<[^>]+>/g, '');
+        const typed = answer.show.replace(/<mfrac><mrow>(.*?)<\/mrow><mrow>(.*?)<\/mrow><\/mfrac>/, '$1/$2').replace(/<[^>]+>|\u2060/g, '');
         assert.ok(isRight(answer, typed), `${template.id}: ${typed}`);
       }
     }

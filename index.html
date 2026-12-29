@@ -5,55 +5,61 @@
   <title>Skip or Stick</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Train your exam timing: 24 marks of A-level maths, 5 minutes, and not enough time to finish.">
-  <meta name="theme-color" content="#840032">
+  <meta name="theme-color" content="#f9f6f6">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
   <!-- HOME -->
-  <main id="home">
-    <header class="title">
-      <h1 tabindex="-1">Skip or Stick</h1>
-      <p>24 marks. 5 minutes. You won’t finish, so choose what to skip.</p>
-    </header>
+  <main id="home" class="middle">
+    <h1 tabindex="-1">Skip or Stick</h1>
+    <p class="intro">24 marks. 5 minutes. Choose what to skip.</p>
 
-    <!-- A picture of a match: blocks as wide as their marks, some skipped. -->
-    <div class="taster" aria-hidden="true">
-      <i style="flex:3">3</i><i style="flex:1" class="skipped">1</i><i style="flex:3">3</i><i style="flex:6">6</i><i style="flex:3" class="skipped">3</i><i style="flex:1">1</i><i style="flex:3">3</i><i style="flex:1">1</i><i style="flex:3" class="skipped">3</i>
-    </div>
+    <form id="setup">
+      <fieldset class="segments">
+        <legend class="hidden-text">Game</legend>
+        <label><input type="radio" name="mode" value="technique" checked><span>Exam technique</span></label>
+        <label><input type="radio" name="mode" value="race"><span>Knowledge race</span></label>
+      </fieldset>
+      <p id="mode-help" class="note"></p>
 
-    <div class="modes">
-      <section>
-        <h2>Exam technique</h2>
-        <p>Nine questions worth 1, 3 or 6 marks. Jump between them and change answers as often as you like. <strong>Most marks wins.</strong></p>
-        <button type="button" data-start="technique">Start exam technique</button>
-      </section>
-      <section class="dark">
-        <h2>Knowledge race</h2>
-        <p>One question at a time. One attempt at each, and no going back. <strong>Most correct wins.</strong></p>
-        <button type="button" data-start="race">Start knowledge race</button>
-      </section>
-    </div>
+      <fieldset class="segments">
+        <legend class="hidden-text">Opponent</legend>
+        <label><input type="radio" name="against" value="solo" checked><span>Solo</span></label>
+        <label><input type="radio" name="against" value="self"><span>My ghost</span></label>
+        <label><input type="radio" name="against" value="friend"><span>Friend</span></label>
+      </fieldset>
+      <input id="ghost-link" type="text" placeholder="Paste your friend’s link" aria-label="Your friend’s link" autocomplete="off" spellcheck="false" hidden>
+      <p id="against-help" class="note" role="status"></p>
 
-    <div class="code-row">
-      <label for="code">Paper code</label>
-      <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="code-help">
-      <button type="button" id="new-code" class="plain">New code</button>
-      <p id="code-help">Same code, same paper. Share it to sit the same questions as a friend.</p>
-    </div>
-    <p class="small">Pure maths in the style of AQA AS-level. Marks appear when the 5 minutes are up. Have a pen, paper and calculator ready.</p>
+      <button type="submit" id="start" class="main">Start</button>
+
+      <details id="code-row">
+        <summary>Paper <span id="code-now"></span></summary>
+        <div class="code-edit">
+          <input id="code" type="text" maxlength="4" aria-label="Paper code" autocomplete="off" autocapitalize="characters" spellcheck="false">
+          <button type="button" id="new-code">New paper</button>
+        </div>
+        <p id="code-help" class="note">The same code always gives the same questions.</p>
+      </details>
+    </form>
   </main>
 
   <!-- MATCH -->
   <main id="match" hidden>
-    <header class="board">
-      <p id="match-name"></p>
-      <p id="clock" role="timer">5:00</p>
-      <button type="button" id="hand-in">Hand in early</button>
-      <div class="time-bar"><div id="time-left"></div></div>
+    <header class="bar">
+      <button type="button" id="back" class="link">‹ Questions</button>
+      <div>
+        <p id="clock" role="timer">5:00</p>
+        <p id="caption"></p>
+      </div>
+      <button type="button" id="finish" class="link">Finish</button>
+      <div class="progress"><i id="time-left"></i></div>
     </header>
-    <nav id="strip" aria-label="Questions"></nav>
-    <div id="page"></div>
+    <div class="split">
+      <nav id="list" aria-label="Questions"></nav>
+      <section id="page"></section>
+    </div>
     <p id="announce" class="hidden-text" aria-live="assertive"></p>
   </main>
 
@@ -67,6 +73,7 @@
   <script src="js/marking.js"></script>
   <script src="js/paper.js"></script>
   <script src="js/route.js"></script>
+  <script src="js/ghost.js"></script>
   <script src="js/replay.js"></script>
   <script src="js/app.js"></script>
 </body>
