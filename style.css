@@ -16,17 +16,20 @@
   --surface: #ffffff;
   --fill: #efe8e8;     /* quiet buttons and controls */
   --quiet: #645f66;    /* less important text, contrast at least 5.2 */
-  --line: #e5dada;
+  --line: #e5dada;     /* gentle dividers */
+  --edge: #8a818a;     /* edges of boxes you fill in, contrast at least 3.5 */
 }
 
 * { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
+main:not([hidden]) { animation: appear 0.25s ease-out; }
+@keyframes appear { from { opacity: 0; } }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--page); color: var(--ink); color-scheme: light; font: 400 1.0625rem/1.4 -apple-system, BlinkMacSystemFont, 'Inter', system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow-x: clip; }
 h1, h2, p, ol, dl, dd, fieldset { margin: 0; padding: 0; border: 0; }
 h1 { font-size: clamp(2.125rem, 7vw, 3.5rem); font-weight: 700; line-height: 1.08; letter-spacing: -0.03em; text-wrap: balance; }
 h2 { font-size: 1.375rem; font-weight: 700; line-height: 1.25; letter-spacing: -0.015em; }
-h1:focus { outline: none; } /* focused by script, so screen readers read it */
+h1:focus, h2:focus { outline: none; } /* focused by script, so screen readers read it */
 math { font-family: 'STIX Two Math', 'Cambria Math', math, serif; font-size: 1.12em; }
 
 .intro { color: var(--quiet); font-size: 1.25rem; line-height: 1.35; text-wrap: balance; }
@@ -45,10 +48,11 @@ button.main:disabled { background: var(--fill); color: var(--quiet); cursor: def
 button.link { min-height: 44px; padding: 0 8px; background: none; color: var(--accent); font-weight: 500; }
 button.link:active { opacity: 0.5; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+/* Side by side, or stacked when someone uses very large text. */
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); gap: 12px; }
 
 /* ---------- Text boxes ---------- */
-input[type=text] { width: 100%; height: 50px; padding: 0 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+input[type=text] { width: 100%; height: 50px; padding: 0 16px; border: 1px solid var(--edge); border-radius: 14px; background: var(--surface); }
 input[type=text]:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 ::placeholder { color: var(--quiet); opacity: 1; }
 
@@ -104,8 +108,9 @@ summary::-webkit-details-marker { display: none; }
 #page { display: grid; align-content: start; gap: 18px; }
 #page h2 { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 #page h2 span { color: var(--quiet); font-size: 1.0625rem; font-weight: 400; letter-spacing: 0; }
-.text { font-size: 1.25rem; line-height: 1.55; }
-.empty { display: grid; place-items: center; min-height: 50vh; color: var(--quiet); font-size: 1.25rem; }
+/* A formula cannot wrap, so with very large text it scrolls inside its line. */
+.text { margin-block: -6px; padding-block: 6px; overflow-x: auto; font-size: 1.25rem; line-height: 1.55; }
+.empty { display: grid; place-content: center; justify-items: center; gap: 4px; min-height: 50vh; color: var(--quiet); font-size: 1.25rem; }
 
 /* Knowledge race and overtime show one question, with no list. */
 .race .split, .overtime .split { grid-template-columns: minmax(0, 580px); justify-content: center; }
@@ -119,9 +124,13 @@ summary::-webkit-details-marker { display: none; }
 #box { height: 60px; font-size: 1.375rem; font-weight: 600; }
 .key { flex: none; width: 60px; height: 60px; padding: 0; border-radius: 14px; font-size: 1.375rem; }
 @media (pointer: fine) { .key { display: none; } }
-.options { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (pointer: coarse) {
+  .mouse-only { display: none; }
+  #page:has(#box:focus) { padding-bottom: 50vh; } /* room to scroll above the keyboard */
+}
+.options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8rem, 40%)), 1fr)); gap: 12px; }
 .options input { position: absolute; opacity: 0; }
-.options span { display: flex; align-items: center; justify-content: center; min-height: 84px; padding: 12px 4px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); font-size: 1.25rem; cursor: pointer; }
+.options span { display: flex; align-items: center; justify-content: center; min-height: 84px; padding: 12px 4px; border: 1px solid var(--edge); border-radius: 16px; background: var(--surface); font-size: 1.25rem; cursor: pointer; }
 .options :checked + span { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
 .options :focus-visible + span { outline: 3px solid var(--accent); outline-offset: 4px; }
 
@@ -146,6 +155,8 @@ summary::-webkit-details-marker { display: none; }
 .block span { font-size: 0.8125rem; font-weight: 500; }
 .block span:empty, .thin .block span { display: none; }
 .thin .block b { font-size: 0.8125rem; }
+/* A pale outline, because dark red looks almost black to red-blind players. */
+.block:not(.wasted) { box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.45); }
 
 /* Nine shades from amaranth to grey. The number on each block is what tells
    you the question, because shades this close are hard to tell apart. */
@@ -180,7 +191,7 @@ summary::-webkit-details-marker { display: none; }
 .legend i { display: inline-block; width: 22px; height: 12px; margin-right: 8px; border-radius: 3px; vertical-align: -1px; }
 .replay :focus-visible { outline-color: #fff; }
 
-#result dl { display: grid; grid-template-columns: repeat(3, 1fr); margin: 32px 0 20px; text-align: center; }
+#result dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr)); margin: 32px 0 20px; text-align: center; }
 #result dl div { display: flex; flex-direction: column-reverse; }
 #result dl div + div { border-left: 1px solid var(--line); }
 dt { color: var(--quiet); font-size: 0.9375rem; }
@@ -229,7 +240,9 @@ dd { font-size: 2.125rem; font-weight: 700; letter-spacing: -0.02em; font-varian
   .working { padding-left: 18px; }
 }
 
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+@media (prefers-contrast: more) { :root { --quiet: #3a363d; --line: #8a818a; --edge: var(--ink); } }
+@media (forced-colors: active) { .replay { forced-color-adjust: none; } } /* keep the stripes */
 
 /* ---------- Replay blocks too narrow for their labels ---------- */
 @container (max-width: 26px) { .block b { padding-inline: 0; font-size: 0.8125rem; } }

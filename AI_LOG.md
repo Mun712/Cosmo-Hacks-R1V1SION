@@ -86,3 +86,19 @@ AI tool: Claude, used through Claude Code.
 
 ### Other people's work
 - A friend is setting up the Supabase project.
+
+## Stage 5: polish and accessibility (29 December 2026)
+
+### Me
+- Asked for design polish, a better phone layout, keyboard use and a colour-blind check.
+- Wrote the commit message (picked from the AI's suggestion).
+
+### AI
+- Checked every screen with an automatic accessibility tool (axe) at laptop and phone sizes, and
+  looked at the replay in four simulated kinds of colour blindness.
+- Fixed what that found: answer boxes were too faint, dark replay blocks almost vanished for
+  red-blind players, screen readers got no main heading in a match, and very large text spilled
+  off phones.
+- Added keyboard shortcuts, a warning before a refresh loses a match, scrolling that keeps the
+  buttons above a phone's keyboard, a short explanation of Stick and Skip, and a tab icon.
+- Tested in a scripted browser only, not on a real phone or with a real screen reader.

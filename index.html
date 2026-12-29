@@ -6,6 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Train your exam timing: 24 marks of A-level maths, 5 minutes, and not enough time to finish.">
   <meta name="theme-color" content="#f9f6f6">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -50,13 +51,14 @@
   </main>
 
   <!-- LIVE ROOM: waiting for a friend -->
-  <main id="lobby" class="middle" hidden></main>
+  <main id="lobby" class="middle" aria-live="polite" hidden></main>
 
   <!-- MATCH -->
   <main id="match" hidden>
     <header class="bar">
       <button type="button" id="back" class="link">‹ Questions</button>
       <div>
+        <h1 id="match-title" class="hidden-text"></h1>
         <p id="clock" role="timer">5:00</p>
         <p id="caption"></p>
       </div>

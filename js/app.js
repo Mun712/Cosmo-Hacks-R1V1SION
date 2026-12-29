@@ -203,7 +203,7 @@ function updateLobby() {
 // Only redraw when the words change, so buttons keep working while you tap.
 function lobbyHtml(title, text, button = '') {
   const html = `<h1 class="${/^[A-Z]{4}$|^\d$/.test(title) ? 'huge' : ''}">${title}</h1>
-    <p class="intro" role="status">${text}</p>${button}
+    <p class="intro">${text}</p>${button}
     <button type="button" id="leave" class="link">${button || title.length === 1 ? 'Leave' : 'Home'}</button>`;
   if (live && live.shown === html) return;
   if (live) live.shown = html;
@@ -250,6 +250,7 @@ function startMatch() {
   if (live) live.room.mine = match.recording;
 
   $('match').className = mode;
+  $('match-title').textContent = mode === 'race' ? 'Knowledge race' : 'Exam technique';
   $('announce').textContent = '';
   $('caption').textContent = '';
   $('finish').hidden = false;
@@ -361,6 +362,19 @@ function nextInRace() {
   openPart(String(next));
 }
 
+// Open a question at its first unanswered part.
+function openQuestion(number) {
+  saveAnswer();
+  const answers = finalAnswers(match.recording);
+  const { parts } = match.paper.questions[number - 1];
+  openPart((parts.find((part) => !isAnswered(part, answers[part.id])) || parts[0]).id);
+}
+
+function backToList() {
+  saveAnswer();
+  openPart(null);
+}
+
 // ==================== Overtime ====================
 
 // Explain overtime. The player can skip it, but then the best route only knows
@@ -421,11 +435,20 @@ function finishOvertimePart(value) {
 function drawPage() {
   $('match').classList.toggle('reading', match.openId !== null);
   if (!isRace() && !match.overtime) $('list').innerHTML = listHtml();
-  $('page').innerHTML = match.openId === null ? '<p class="empty">Choose a question</p>' : questionHtml();
+  $('page').innerHTML = match.openId === null
+    ? '<p class="empty">Choose a question<span class="note mouse-only">or press 1 to 9</span></p>'
+    : questionHtml();
   window.scrollTo(0, 0);
-  // Put the cursor in the box, except on phones, where the keyboard would
-  // pop up and cover the question.
-  if ($('box') && matchMedia('(pointer: fine)').matches) $('box').focus();
+  moveFocus();
+}
+
+// Redrawing the page loses the keyboard's place, so put it somewhere useful:
+// the answer, then the question's heading, then the next unanswered question.
+// Phones skip the answer box, or the keyboard would cover the question.
+function moveFocus() {
+  const answer = matchMedia('(pointer: fine)').matches && document.querySelector('#box, #answer input');
+  const target = answer || document.querySelector('#page h2') || document.querySelector('#list button:not(.done)');
+  if (target) target.focus({ preventScroll: true });
 }
 
 function listHtml() {
@@ -433,9 +456,10 @@ function listHtml() {
   return match.paper.questions.map((q) => {
     const done = q.parts.filter((part) => isAnswered(part, answers[part.id])).length;
     const open = q.parts.some((part) => part.id === match.openId);
-    const state = done === 0 ? '' : done === q.parts.length ? '✓' : `${done}/${q.parts.length}`;
-    return `<button type="button" data-question="${q.number}" ${open ? 'aria-current="true"' : ''}
-      aria-label="Question ${q.number}, ${q.topic}, ${marksText(q.marks)}, ${done} of ${q.parts.length} answered">
+    let state = '';
+    if (done > 0) state = `${done}/${q.parts.length}<i class="hidden-text"> parts answered</i>`;
+    if (done === q.parts.length) state = '✓<i class="hidden-text"> answered</i>';
+    return `<button type="button" data-question="${q.number}" class="${done === q.parts.length ? 'done' : ''}" ${open ? 'aria-current="true"' : ''}>
       <b>${q.number}</b><span>${q.topic}</span><em>${state}</em><span class="worth">${marksText(q.marks)}</span></button>`;
   }).join('');
 }
@@ -450,7 +474,10 @@ function questionHtml() {
   const tabs = question.parts.length === 1 || match.overtime ? '' : `<div class="segments">${question.parts.map((p) => `
     <button type="button" data-part="${p.id}" ${p === part ? 'aria-current="true"' : ''}>Part ${p.letter}</button>`).join('')}</div>`;
 
-  return `<h2>Question ${question.number}${part.letter && match.overtime ? part.letter : ''}<span>${marksText(part.marks)}</span></h2>
+  // Explain the two buttons until the first answer is saved.
+  const isNew = !isRace() && !match.overtime && Object.keys(finalAnswers(match.recording)).length === 0;
+
+  return `<h2 tabindex="-1">Question ${question.number}${part.letter && match.overtime ? part.letter : ''}<span>${marksText(part.marks)}</span></h2>
     ${question.stem ? `<p class="text">${question.stem}</p>${tabs}` : ''}
     <p class="text">${part.text}</p>
     <form id="answer">
@@ -459,6 +486,7 @@ function questionHtml() {
         <button type="button" id="skip">${no}</button>
         <button type="submit" id="stick" class="main" ${saved === '' ? 'disabled' : ''}>${yes}</button>
       </div>
+      ${isNew ? '<p class="note">Stick saves your answer. Skip leaves it for later.</p>' : ''}
     </form>`;
 }
 
@@ -686,10 +714,7 @@ $('match').addEventListener('click', (event) => {
   if (button.id === 'start-overtime') startOvertime();
   if (button.id === 'skip-overtime') showResult();
   if (button.id === 'stop-waiting') showResult(false);
-  if (button.id === 'back') {
-    saveAnswer();
-    openPart(null);
-  }
+  if (button.id === 'back') backToList();
   if (button.dataset.key) { // our own − and / keys
     const box = $('box');
     box.setRangeText(button.dataset.key, box.selectionStart, box.selectionEnd, 'end');
@@ -700,12 +725,7 @@ $('match').addEventListener('click', (event) => {
     saveAnswer();
     openPart(button.dataset.part);
   }
-  if (button.dataset.question) {
-    saveAnswer();
-    const answers = finalAnswers(match.recording);
-    const { parts } = match.paper.questions[button.dataset.question - 1];
-    openPart((parts.find((part) => !isAnswered(part, answers[part.id])) || parts[0]).id);
-  }
+  if (button.dataset.question) openQuestion(Number(button.dataset.question));
 });
 
 // Stick only works once there is something to save.
@@ -736,6 +756,37 @@ $('result').addEventListener('submit', (event) => {
   event.preventDefault();
   copyLink();
 });
+
+// Keyboard shortcuts. In exam technique, 1 to 9 open a question and Escape goes
+// back to the list. On the result, Space plays and pauses. Enter already saves
+// an answer, because the answer is a form.
+document.addEventListener('keydown', (event) => {
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  if (match && !match.overtime && !isRace()) {
+    const typing = event.target.matches('input[type=text]');
+    if (event.key === 'Escape' && match.openId !== null) backToList();
+    if (!typing && /^[1-9]$/.test(event.key)) {
+      event.preventDefault(); // or the number would land in the new answer box
+      openQuestion(Number(event.key));
+    }
+  }
+  if (!$('result').hidden && event.key === ' ' && event.target.matches('body, h1')) {
+    event.preventDefault();
+    $('play').click();
+  }
+});
+
+// When a phone's keyboard opens, scroll just enough to keep the buttons above it.
+function clearKeyboard() {
+  if (!$('box') || document.activeElement !== $('box')) return;
+  const screenEnd = visualViewport.offsetTop + visualViewport.height;
+  const hidden = $('stick').getBoundingClientRect().bottom + 12 - screenEnd;
+  if (hidden > 0) window.scrollBy(0, hidden);
+}
+if (window.visualViewport) visualViewport.addEventListener('resize', clearKeyboard);
+
+// Refreshing or closing the page would lose the match, so ask first.
+window.addEventListener('beforeunload', (event) => { if (match) event.preventDefault(); });
 
 // ==================== Opening the page ====================
 
